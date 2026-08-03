@@ -1,0 +1,7 @@
+{
+  "java.project.sourcePaths": ["src", "test"],
+  "java.project.outputPath": "bin",
+  "java.test.config": {
+    "workingDirectory": "${workspaceFolder}/test-sandbox"
+  }
+}

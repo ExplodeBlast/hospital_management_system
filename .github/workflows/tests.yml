@@ -1,0 +1,51 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+env:
+  JUNIT_CONSOLE_VERSION: "1.14.4"
+  JUNIT_CONSOLE_SHA256: "7c6968cbcaf4301c729f202b23b7d736c5d88be625fc7d27ad5d746146a8bc28"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download JUnit Console Standalone
+        run: |
+          curl -sSL -o junit-console.jar \
+            "https://repo1.maven.org/maven2/org/junit/platform/junit-platform-console-standalone/${JUNIT_CONSOLE_VERSION}/junit-platform-console-standalone-${JUNIT_CONSOLE_VERSION}.jar"
+          echo "${JUNIT_CONSOLE_SHA256}  junit-console.jar" | sha256sum -c -
+
+      - name: Compile main sources
+        run: |
+          mkdir -p build/classes
+          find src -name '*.java' > sources.txt
+          javac -d build/classes @sources.txt
+
+      - name: Compile test sources
+        run: |
+          find test -name '*.java' > test-sources.txt
+          javac -cp "build/classes:junit-console.jar" -d build/classes @test-sources.txt
+
+      - name: Run functional tests
+        working-directory: test-sandbox
+        run: |
+          java -jar ../junit-console.jar execute \
+            --classpath ../build/classes \
+            --scan-classpath \
+            --details=tree \
+            --fail-if-no-tests

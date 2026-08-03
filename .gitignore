@@ -1,0 +1,23 @@
+bin/
+out/
+*.class
+
+# Functional tests write here at run time; keep the folder, not the generated data
+test-sandbox/data/*
+!test-sandbox/data/.gitkeep
+
+# Local Playwright MCP session output, not part of the project
+.playwright-mcp/
+
+# JUnit jar for local IDE import resolution only (java.project.referencedLibraries
+# defaults to lib/**/*.jar). CI downloads its own copy - see
+# docs/contributing/ci-cd.md.
+lib/
+
+# superpowers skill working docs (design specs) - local planning only, not tracked
+docs/superpowers/
+
+# App data files are created at runtime by DataFiles.ensureExist(); keep the
+# folder (needed as the parent dir for file creation), not the generated data
+data/*
+!data/.gitkeep
