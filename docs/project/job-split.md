@@ -15,7 +15,7 @@ same file, so there is nothing to conflict.
 | 1 (Chen)     | `app/` `common/` `shared/` `auth/` `notification/` `audit/` |
 | 2            | `patient/` `appointment/`                              |
 | 3            | `doctor/` `medicalrecord/` `prescription/` `inventory/` |
-| 4            | `admin/` `manager/` `billing/` `report/`               |
+| 4 (Clovis)   | `admin/` `manager/` `billing/` `report/`               |
 
 Every model already lives in its owner's folder — `Appointment` is in
 `appointment/model/`, `Billing` is in `billing/model/`, and so on. Nothing needs
