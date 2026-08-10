@@ -342,9 +342,10 @@ main
 ├── develop
 │
 ├── feature/core
+├── feature/admin
 ├── feature/patient
 ├── feature/doctor
-└── feature/admin
+└── feature/manager
 ```
 
 - `main` contains stable releases.
@@ -359,10 +360,10 @@ main
 
 | Member | Responsibility |
 |----------|----------------|
-| Member 1 (Lead) | Architecture, Authentication, Shared Components, Notifications, Audit, Integration |
+| Member 1 (Lead) | Architecture, Authentication, Shared Components, Notifications, Audit, **Admin Module**, Integration |
 | Member 2 | Patient Module + Appointment Module |
 | Member 3 | Doctor Module + Medical Records + Prescriptions + Inventory |
-| Member 4 | Admin Module + Medical Manager + Billing + Reports |
+| Member 4 | Medical Manager + Billing + Reports |
 
 ---
 

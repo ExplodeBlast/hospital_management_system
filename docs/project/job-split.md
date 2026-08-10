@@ -12,10 +12,10 @@ same file, so there is nothing to conflict.
 
 | Member       | Owns these `src/` folders                              |
 | ------------ | ------------------------------------------------------ |
-| 1 (Chen)     | `app/` `common/` `shared/` `auth/` `notification/` `audit/` |
+| 1 (Chen)     | `app/` `common/` `shared/` `auth/` `notification/` `audit/` `admin/` |
 | 2            | `patient/` `appointment/`                              |
 | 3            | `doctor/` `medicalrecord/` `prescription/` `inventory/` |
-| 4 (Clovis)   | `admin/` `manager/` `billing/` `report/`               |
+| 4 (Clovis)   | `manager/` `billing/` `report/`                        |
 
 Every model already lives in its owner's folder — `Appointment` is in
 `appointment/model/`, `Billing` is in `billing/model/`, and so on. Nothing needs
@@ -54,7 +54,7 @@ first, and they are the only real dependency in the project:
    roles, each created *in its owning member's* `ui/` folder. The moment these
    exist, Members 2–4 own their dashboard file and never wait on Member 1 again.
 2. **`UserRepository.updateUser` / `deleteUser`** — every "Edit profile" task and
-   Member 4's user CRUD need them.
+    Member 1's admin user CRUD need them.
 3. **A way to reach `NotificationFrame`** from the dashboard.
 
 **Nobody is idle while that happens.** Repository and service classes depend on
@@ -104,11 +104,30 @@ Full guide: [../todo/dashboard-routing.md](../todo/dashboard-routing.md)
 * [ ] Final testing & bug fixing
 * [ ] Git repository management & final merge
 
+### Admin Module (now owned by Member 1)
+
+Admin features moved here from Member 4 — see below.
+
+* [ ] CRUD users *(needs `UserRepository.updateUser` + `deleteUser`)*
+* [ ] CRUD departments
+* [ ] CRUD wards
+* [ ] Assign doctors
+* [ ] Consultation rates
+* [ ] Insurance
+* [ ] Shift management
+
 ### Extra Features
 
 * [x] Duplicate username validation (`AuthenticationService.register`)
 * [x] Startup data-file self-check (`DataFiles.selfCheck`, reported by `Main`)
 * [ ] Low stock notification trigger — needs Member 3's inventory
+
+Admin extras:
+
+* [ ] Most Active Doctors report
+* [ ] Highest Rated Doctors report
+* [ ] Medicine Stock Report *(needs Member 3's inventory)*
+* [ ] Monthly Revenue Summary
 
 ### Files
 
@@ -132,10 +151,17 @@ shared/validation/     Validator, ColumnValidator, ColumnType
 auth/service/          AuthenticationService, EncryptionService
 auth/ui/               LoginFrame, RegisterFrame, DashboardRouter
 
+admin/model/           Department, Ward, ConsultationRate, Insurance   (exist)
+admin/repository/  service/
+admin/ui/AdminDashboard.java
+
 notification/          Notification, NotificationRepository,
                        NotificationService, NotificationFrame
 audit/                 Audit, AuditRepository, AuditService
 ```
+
+Admin data files: `departments.txt`, `wards.txt`, `consultation_rates.txt`,
+`insurance.txt`
 
 ### Dropped from the plan
 
@@ -243,21 +269,12 @@ Data files: `medical_records.txt`, `prescriptions.txt`, `medicine_inventory.txt`
 
 ---
 
-# Member 4 — Admin & Manager Module
+# Member 4 — Manager Module
 
-**Start here, no dependencies:** `DepartmentRepository` and `WardRepository` —
-straight CRUD, and the pattern you'll reuse for the rest. User CRUD needs Member
-1's `updateUser`/`deleteUser`, so do it second.
-
-### Admin
-
-* [ ] CRUD users *(needs `UserRepository.updateUser` + `deleteUser`)*
-* [ ] CRUD departments
-* [ ] CRUD wards
-* [ ] Assign doctors
-* [ ] Consultation rates
-* [ ] Insurance
-* [ ] Shift management
+**Start here, no dependencies:** `DoctorShiftRepository` and `BillingRepository` —
+straight CRUD, and the pattern you'll reuse for the rest. Reports come last, once
+the data they read (Member 2's appointments, Member 3's prescriptions, billing)
+exists.
 
 ### Medical Manager
 
@@ -271,15 +288,11 @@ straight CRUD, and the pattern you'll reuse for the rest. User CRUD needs Member
 * [ ] Highest Rated Doctors report
 * [ ] Medicine Stock Report *(needs Member 3's inventory)*
 * [ ] Monthly Revenue Summary
-* [ ] Bonus UI on Admin/Manager screens
+* [ ] Bonus UI on Manager screens
 
 ### Files
 
 ```
-admin/model/     Department, Ward, ConsultationRate, Insurance   (exist)
-admin/repository/  service/
-admin/ui/AdminDashboard.java
-
 manager/model/DoctorShift.java                                   (exists)
 manager/repository/  service/
 manager/ui/ManagerDashboard.java
@@ -290,8 +303,7 @@ billing/repository/  service/
 report/          (empty — reports live here)
 ```
 
-Data files: `departments.txt`, `wards.txt`, `consultation_rates.txt`,
-`insurance.txt`, `doctor_shifts.txt`, `billing.txt`
+Data files: `doctor_shifts.txt`, `billing.txt`
 
 ---
 
@@ -299,10 +311,10 @@ Data files: `departments.txt`, `wards.txt`, `consultation_rates.txt`,
 
 | Member   | Documentation                                     |
 | -------- | ------------------------------------------------- |
-| 1 (Chen) | Architecture, UML, OOP justification, integration |
+| 1 (Chen) | Architecture, UML, OOP justification, integration, Admin module |
 | Member 2 | Appointment module explanation + screenshots      |
 | Member 3 | Doctor module explanation + screenshots           |
-| Member 4 | Admin/Manager module explanation + screenshots    |
+| Member 4 | Manager module explanation + screenshots          |
 
 ---
 
@@ -316,9 +328,10 @@ before the others start.
 master        stable code only
 └── develop   integration branch
     ├── feature/core       Member 1
+    ├── feature/admin      Member 1
     ├── feature/patient    Member 2
     ├── feature/doctor     Member 3
-    └── feature/admin      Member 4
+    └── feature/manager    Member 4
 ```
 
 Work on your own branch, then PR into `develop`. Merge `develop` into `master`
