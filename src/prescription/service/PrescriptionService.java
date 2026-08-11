@@ -1,0 +1,58 @@
+package prescription.service;
+
+import java.util.List;
+
+import common.constants.FileConstants;
+import medicalrecord.model.MedicalRecord;
+import medicalrecord.service.MedicalRecordService;
+import prescription.model.Prescription;
+import prescription.repository.PrescriptionRepository;
+import shared.service.CreateNewID;
+
+/** Validates prescriptions and prevents access to another doctor's records. */
+public class PrescriptionService {
+    private final PrescriptionRepository repository = new PrescriptionRepository();
+    private final MedicalRecordService medicalRecordService = new MedicalRecordService();
+
+    public Prescription createPrescription(String doctorId, String recordId,
+            String medicine, String dosage, String duration, String notes) {
+        doctorId = required(doctorId, "Doctor ID");
+        recordId = required(recordId, "Medical record ID");
+        medicine = required(medicine, "Medicine");
+        dosage = required(dosage, "Dosage");
+        duration = required(duration, "Duration");
+        requireOwnership(doctorId, recordId);
+
+        String prescriptionId = CreateNewID.newID(FileConstants.PRESCRIPTIONS_FILE, "PR");
+        Prescription prescription = new Prescription(prescriptionId, recordId,
+                medicine, dosage, duration, notes == null ? "" : notes.trim());
+        if (!repository.save(prescription)) {
+            throw new IllegalStateException("Prescription could not be saved.");
+        }
+        return prescription;
+    }
+
+    public List<Prescription> getPrescriptionsForRecord(String doctorId, String recordId) {
+        doctorId = required(doctorId, "Doctor ID");
+        recordId = required(recordId, "Medical record ID");
+        requireOwnership(doctorId, recordId);
+        return repository.findByRecordId(recordId);
+    }
+
+    private void requireOwnership(String doctorId, String recordId) {
+        MedicalRecord record = medicalRecordService.findById(recordId);
+        if (record == null) {
+            throw new IllegalArgumentException("Medical record was not found.");
+        }
+        if (!doctorId.equals(record.getDoctorId())) {
+            throw new SecurityException("The medical record belongs to another doctor.");
+        }
+    }
+
+    private String required(String value, String label) {
+        if (value == null || value.trim().isEmpty()) {
+            throw new IllegalArgumentException(label + " is required.");
+        }
+        return value.trim();
+    }
+}
