@@ -7,6 +7,10 @@ package common.constants;
  */
 public class FileConstants {
 
+    private FileConstants() {
+        throw new AssertionError("no instances");
+    }
+
     // ========== File Paths ==========
 
     public static final String USERS_FILE = "data/users.txt";

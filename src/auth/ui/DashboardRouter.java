@@ -7,6 +7,11 @@ import manager.ui.ManagerDashboard;
 import shared.model.User;
 
 public class DashboardRouter {
+
+    private DashboardRouter() {
+        throw new AssertionError("no instances");
+    }
+
     /**
      * Opens the dashboard matching the user's role.
      * @param user The user who just logged in.

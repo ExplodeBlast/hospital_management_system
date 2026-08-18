@@ -8,6 +8,10 @@ import java.security.NoSuchAlgorithmException;
  */
 public class EncryptionService {
 
+    private EncryptionService() {
+        throw new AssertionError("no instances");
+    }
+
     private static String algorithm = "SHA-256";
 
     /**

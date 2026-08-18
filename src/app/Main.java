@@ -12,6 +12,11 @@ import javax.swing.SwingUtilities;
  * Starts the application.
  */
 public class Main {
+
+    private Main() {
+        throw new AssertionError("no instances");
+    }
+
     /**
      * Checks the data files, then opens the login window.
      * @param args Not used.

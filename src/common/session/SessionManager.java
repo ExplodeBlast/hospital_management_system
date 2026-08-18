@@ -8,6 +8,10 @@ import shared.model.User;
  */
 public class SessionManager {
 
+    private SessionManager() {
+        throw new AssertionError("no instances");
+    }
+
     private static User currentUser;
 
     /**

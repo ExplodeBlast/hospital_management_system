@@ -10,6 +10,9 @@ import java.time.format.DateTimeParseException;
  * data file is reported as invalid instead of crashing the caller.
  */
 public class Validator {
+    private Validator() {
+        throw new AssertionError("no instances");
+    }
 
     private static final String EMAIL_REGEX = "^[\\w.+-]+@[\\w-]+\\.[a-zA-Z]{2,}$";
     private static final String PHONE_REGEX = "^[0-9]{7,15}$";

@@ -7,6 +7,10 @@ import common.utils.FileManager;
  */
 public class CreateNewID {
 
+    private CreateNewID() {
+        throw new AssertionError("no instances");
+    }
+
     /**
      * The column a generated ID lives in.
      *

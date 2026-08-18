@@ -17,6 +17,10 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class FileManager {
 
+    private FileManager() {
+        throw new AssertionError("no instances");
+    }
+
     private static final Map<String, Object> fileLocks = new ConcurrentHashMap<>();
 
     /**

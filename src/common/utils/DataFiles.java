@@ -29,6 +29,10 @@ import shared.validation.ColumnValidator;
  */
 public class DataFiles {
 
+    private DataFiles() {
+        throw new AssertionError("no instances");
+    }
+
     // Each model owns its own column layout. This map only records which file
     // that layout belongs to — never a second copy of the columns themselves.
     private static final Map<String, ColumnValidator[]> SCHEMAS = new HashMap<>();
