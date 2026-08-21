@@ -137,6 +137,29 @@ public class ProfilePanel extends JDialog {
             return;
         }
 
+        //check if anything is being changed if not return
+        if (fullName.equals(user.getFullName()) && username.equals(user.getUsername()) && phone.equals(user.getPhone()) && email.equals(user.getEmail()) && gender.equals(user.getGender())) {
+            JOptionPane.showMessageDialog(this, "No changes detected.", "Info", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        JPasswordField userPassword = new JPasswordField(15);
+        
+        JPanel panel = new JPanel(new GridLayout(1, 2, 8, 8));
+        panel.add(new JLabel("Enter your password to confirm changes:"));
+        panel.add(userPassword);
+
+        int result = JOptionPane.showConfirmDialog(this, panel, "Save Changes - Enter Your Password to Confirm",
+        JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (result != JOptionPane.OK_OPTION) return;
+
+        Arrays.fill(userPassword.getPassword(), '0'); // Clear password field for security
+
+        if (!authService.matches((new String(userPassword.getPassword())), user.getPassword())) {
+            JOptionPane.showMessageDialog(this, "Incorrect password. Changes not saved.", "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
         boolean saved = profileService.updateProfile(user, fullName, username, phone, email, gender);
         if (saved) {
             auditService.logActivity(user, "Updated profile details.");

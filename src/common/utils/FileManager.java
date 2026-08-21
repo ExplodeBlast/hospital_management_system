@@ -90,6 +90,35 @@ public class FileManager {
     }
 
     /**
+     * Finds the first row whose value in searchColumnIndex equals columnField,
+     * and returns that row's value at returnColumnIndex.
+     * @param filePath The file to read from.
+     * @param columnField The value to search for.
+     * @param searchColumnIndex The index of the column to search.
+     * @param returnColumnIndex The index of the column to return.
+     * @return The column value if found, or null if not found.
+     * @throws FileOperationException if the file exists but cannot be read.
+     */
+    public static String getLine(String filePath, String columnField, int searchColumnIndex, int returnColumnIndex) {
+        synchronized (getFileLock(filePath)) {
+            try {
+                List<String> lines = Files.readAllLines(Path.of(filePath));
+                for (String line : lines) {
+                    String[] columns = line.split("\\|", -1);
+                    if (searchColumnIndex < columns.length && decode(columns[searchColumnIndex]).equals(columnField)) {
+                        return returnColumnIndex < columns.length ? decode(columns[returnColumnIndex]) : null;
+                    }
+                }
+                return null;
+            } catch (NoSuchFileException e) {
+                return null;
+            } catch (IOException e) {
+                throw new FileOperationException("Failed to read file: " + filePath, e);
+            }
+        }
+    }
+
+    /**
      * Adds a line to the end of a file.
      * @param filePath The file to add to.
      * @param newLine The line to add.

@@ -2,6 +2,7 @@ package app;
 
 import auth.ui.LoginFrame;
 import common.utils.DataFiles;
+import common.utils.FileOperationException;
 import common.utils.SelfCheckIssue;
 import common.utils.SelfCheckReport;
 
@@ -29,6 +30,14 @@ public class Main {
 
         if (!DataFiles.ensureExist()) {
             JOptionPane.showMessageDialog(null, "Failed to initialize data files.", "Error", JOptionPane.ERROR_MESSAGE);
+        }
+
+        try {
+            if (!DataFiles.ensureAdminUserExists()) {
+                JOptionPane.showMessageDialog(null, "Failed to create admin user.", "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        } catch (FileOperationException e) {
+            JOptionPane.showMessageDialog(null, "An error occurred while ensuring admin user exists: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
 
         if (reports.hasIssues()) {

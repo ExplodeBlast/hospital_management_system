@@ -7,12 +7,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import admin.model.AdminStaff;
 import admin.model.ConsultationRate;
 import admin.model.Department;
 import admin.model.Insurance;
 import admin.model.Ward;
 import appointment.model.Appointment;
 import audit.model.Audit;
+import auth.service.EncryptionService;
 import billing.model.Billing;
 import common.constants.FileConstants;
 import manager.model.DoctorShift;
@@ -87,6 +89,11 @@ public class DataFiles {
         return reports;
     }
 
+    /**
+     * Checks one data file against its model's column layout.
+     * @param filePath The file to check.
+     * @return A report of every wrong column count and invalid value found.
+     */
     private static SelfCheckReport selfCheckFileContent(String filePath) {
         SelfCheckReport report = new SelfCheckReport();
 
@@ -110,5 +117,24 @@ public class DataFiles {
         }
 
         return report;
+    }
+
+    /**
+     * Create admin user if not exist
+     * @return true if admin user exists or created successfully, false if failed to create admin user
+     */
+    public static boolean ensureAdminUserExists() {
+        User user = new AdminStaff("U001", "admin", EncryptionService.hash("admin"), "Admin", "M", "0000000000", "admin@gmail.com", "ADMIN");
+        List<String> lines = FileManager.readLines(FileConstants.USERS_FILE);
+        for (String line : lines) {
+            String[] columns = line.split("\\|");
+            if (columns.length > 0 && columns[0].equals(user.getUserID())) {
+                return true; // Admin user already exists
+            }
+        }
+
+        // Admin user does not exist, create it
+        String adminUserLine = user.toLine();
+        return FileManager.addLine(FileConstants.USERS_FILE, adminUserLine);
     }
 }
