@@ -3,6 +3,7 @@ package doctor.ui;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.util.List;
+import common.utils.FileOperationException;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -57,7 +58,7 @@ public class DoctorHistoryPanel extends JPanel {
                         r.getVitalSigns(), r.getDiagnosis(), r.getConsultNotes(),
                         r.getLabRequests(), r.getImagingRequests()});
             }
-        } catch (RuntimeException e) {
+        } catch (IllegalArgumentException | FileOperationException e) {
             showError(e.getMessage());
         }
     }
@@ -73,7 +74,7 @@ public class DoctorHistoryPanel extends JPanel {
                 prescriptionsModel.addRow(new Object[]{p.getPrescriptionId(), p.getMedicine(),
                         p.getDosage(), p.getDuration(), p.getNotes()});
             }
-        } catch (RuntimeException e) {
+        } catch (IllegalArgumentException | SecurityException | FileOperationException e) {
             showError(e.getMessage());
         }
     }

@@ -7,7 +7,7 @@ import appointment.model.Appointment;
 import common.constants.FileConstants;
 import common.utils.FileManager;
 
-/** Provides read-only appointment access for the Doctor module. */
+/** Reads and updates appointment rows used by the Doctor module. */
 public class DoctorAppointmentRepository {
     public List<Appointment> findByDoctorId(String doctorId) {
         List<Appointment> appointments = new ArrayList<>();
@@ -18,5 +18,9 @@ public class DoctorAppointmentRepository {
             }
         }
         return appointments;
+    }
+
+    public boolean update(String oldLine, Appointment appointment) {
+        return FileManager.editLine(FileConstants.APPOINTMENTS_FILE, oldLine, appointment.toLine());
     }
 }

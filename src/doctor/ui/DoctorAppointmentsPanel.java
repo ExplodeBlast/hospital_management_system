@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.util.List;
 import java.util.function.Consumer;
+import common.utils.FileOperationException;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -53,7 +54,7 @@ public class DoctorAppointmentsPanel extends JPanel {
                 model.addRow(new Object[]{a.getAppointmentId(), a.getPatientId(),
                         a.getDate(), a.getTime(), a.getStatus()});
             }
-        } catch (RuntimeException e) {
+        } catch (IllegalArgumentException | FileOperationException e) {
             showError(e.getMessage());
         }
     }
