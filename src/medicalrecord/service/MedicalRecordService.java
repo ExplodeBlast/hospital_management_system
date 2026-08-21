@@ -1,13 +1,13 @@
 package medicalrecord.service;
 
-import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 
 import common.constants.FileConstants;
+import common.utils.FileManager;
 import medicalrecord.model.MedicalRecord;
 import medicalrecord.repository.MedicalRecordRepository;
 import shared.service.CreateNewID;
+import shared.validation.Validator;
 
 /** Validates and manages clinical records created by doctors. */
 public class MedicalRecordService {
@@ -24,14 +24,16 @@ public class MedicalRecordService {
         consultNotes = required(consultNotes, "Consultation notes");
         validateDate(visitDate);
 
-        String recordId = CreateNewID.newID(FileConstants.MEDICAL_RECORDS_FILE, "MR");
-        MedicalRecord record = new MedicalRecord(recordId, patientId, doctorId,
-                visitDate, vitalSigns, diagnosis, consultNotes, "",
-                optional(labRequests), optional(imagingRequests));
-        if (!repository.save(record)) {
-            throw new IllegalStateException("Medical record could not be saved.");
+        synchronized (FileManager.getFileLock(FileConstants.MEDICAL_RECORDS_FILE)) {
+            String recordId = CreateNewID.newID(FileConstants.MEDICAL_RECORDS_FILE, "MR");
+            MedicalRecord record = new MedicalRecord(recordId, patientId, doctorId,
+                    visitDate, vitalSigns, diagnosis, consultNotes, "",
+                    optional(labRequests), optional(imagingRequests));
+            if (!repository.save(record)) {
+                throw new IllegalStateException("Medical record could not be saved.");
+            }
+            return record;
         }
-        return record;
     }
 
     public List<MedicalRecord> getRecordsForDoctor(String doctorId) {
@@ -39,12 +41,22 @@ public class MedicalRecordService {
     }
 
     public MedicalRecord findById(String recordId) {
-        if (recordId == null || recordId.trim().isEmpty()) return null;
+        if (Validator.isEmpty(recordId)) return null;
         return repository.findById(recordId.trim());
     }
 
+    public void deleteRecord(String doctorId, MedicalRecord record) {
+        doctorId = required(doctorId, "Doctor ID");
+        if (record == null || !doctorId.equals(record.getDoctorId())) {
+            throw new SecurityException("The medical record belongs to another doctor.");
+        }
+        if (!repository.delete(record)) {
+            throw new IllegalStateException("Medical record could not be removed.");
+        }
+    }
+
     private String required(String value, String label) {
-        if (value == null || value.trim().isEmpty()) {
+        if (Validator.isEmpty(value)) {
             throw new IllegalArgumentException(label + " is required.");
         }
         return value.trim();
@@ -55,9 +67,7 @@ public class MedicalRecordService {
     }
 
     private void validateDate(String value) {
-        try {
-            LocalDate.parse(value);
-        } catch (DateTimeParseException e) {
+        if (!Validator.isValidDate(value)) {
             throw new IllegalArgumentException("Visit date must use YYYY-MM-DD.");
         }
     }

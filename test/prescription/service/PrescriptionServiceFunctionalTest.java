@@ -63,4 +63,24 @@ class PrescriptionServiceFunctionalTest {
         assertThrows(IllegalArgumentException.class, () -> prescriptions.createPrescription(
                 "U001", record.getRecordId(), "Paracetamol", "500 mg", "", ""));
     }
+
+    @Test
+    void rejectsIncompleteOptionalPrescriptionBeforeCreatingAMedicalRecord() {
+        assertThrows(IllegalArgumentException.class, () -> prescriptions.validateOptionalPrescription(
+                "", "500 mg", "5 days", ""));
+        assertThrows(IllegalArgumentException.class, () -> prescriptions.validateOptionalPrescription(
+                "", "", "", "After food"));
+    }
+
+    @Test
+    void doctorCanRemoveANewPrescriptionWhenTheConsultationCannotFinish() {
+        MedicalRecord record = records.createRecord("P001", "U001", "2026-08-12",
+                "Normal", "Flu", "Rest", "", "");
+        Prescription saved = prescriptions.createPrescription("U001", record.getRecordId(),
+                "Paracetamol", "500 mg", "5 days", "");
+
+        prescriptions.deletePrescription("U001", saved);
+
+        assertEquals(0, prescriptions.getPrescriptionsForRecord("U001", record.getRecordId()).size());
+    }
 }

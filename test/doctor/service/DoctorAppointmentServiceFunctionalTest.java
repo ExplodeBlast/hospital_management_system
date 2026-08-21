@@ -54,6 +54,38 @@ class DoctorAppointmentServiceFunctionalTest {
         assertFalse(service.canStartConsultation(null));
     }
 
+    @Test
+    void completingAConsultationMarksOnlyTheDoctorsBookedAppointmentCompleted() throws IOException {
+        Files.write(APPOINTMENTS_FILE, List.of(
+                "A001|P001|U001|2026-08-12|09:00|BOOKED",
+                "A002|P002|U001|2026-08-12|10:00|RESCHEDULED",
+                "A003|P003|U002|2026-08-12|11:00|BOOKED"));
+
+        Appointment appointment = service.getAppointmentsForDoctor("U001").get(0);
+        service.completeConsultation("U001", appointment);
+
+        assertEquals("COMPLETED", service.getAppointmentsForDoctor("U001").get(0).getStatus());
+        assertEquals("RESCHEDULED", service.getAppointmentsForDoctor("U001").get(1).getStatus());
+        assertEquals("BOOKED", Appointment.fromLine(Files.readAllLines(APPOINTMENTS_FILE).get(2)).getStatus());
+    }
+
+    @Test
+    void rejectsAnAppointmentThatCannotBeUsedForAConsultation() {
+        assertThrows(IllegalArgumentException.class, () -> service.validateConsultationAppointment(
+                "U001", appointmentWithStatus("COMPLETED")));
+        assertThrows(SecurityException.class, () -> service.validateConsultationAppointment(
+                "U001", new Appointment("A001", "P001", "U002", "2026-08-12", "09:00", "BOOKED")));
+    }
+
+    @Test
+    void failedCompletionLeavesTheLoadedAppointmentStartable() {
+        Appointment appointment = appointmentWithStatus("BOOKED");
+
+        assertThrows(IllegalStateException.class, () -> service.completeConsultation("U001", appointment));
+
+        assertEquals("BOOKED", appointment.getStatus());
+    }
+
     private Appointment appointmentWithStatus(String status) {
         return new Appointment("A001", "P001", "U001", "2026-08-12", "09:00", status);
     }

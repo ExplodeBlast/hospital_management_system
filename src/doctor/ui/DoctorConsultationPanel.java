@@ -12,8 +12,11 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 
 import appointment.model.Appointment;
+import common.utils.FileOperationException;
+import doctor.service.DoctorAppointmentService;
 import medicalrecord.model.MedicalRecord;
 import medicalrecord.service.MedicalRecordService;
+import prescription.model.Prescription;
 import prescription.service.PrescriptionService;
 import shared.model.User;
 
@@ -23,6 +26,7 @@ public class DoctorConsultationPanel extends JPanel {
     private final Runnable afterSave;
     private final MedicalRecordService recordService = new MedicalRecordService();
     private final PrescriptionService prescriptionService = new PrescriptionService();
+    private final DoctorAppointmentService appointmentService = new DoctorAppointmentService();
     private final JTextField patient = new JTextField();
     private final JTextField date = new JTextField();
     private final JTextField vitalSigns = new JTextField();
@@ -34,10 +38,13 @@ public class DoctorConsultationPanel extends JPanel {
     private final JTextField dosage = new JTextField();
     private final JTextField duration = new JTextField();
     private final JTextField prescriptionNotes = new JTextField();
+    private Appointment appointment;
 
     public DoctorConsultationPanel(User doctor, Runnable afterSave) {
         this.doctor = doctor;
         this.afterSave = afterSave;
+        patient.setEditable(false);
+        date.setEditable(false);
         setLayout(new BorderLayout(10, 10));
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         JPanel fields = new JPanel(new GridLayout(11, 2, 8, 8));
@@ -60,6 +67,11 @@ public class DoctorConsultationPanel extends JPanel {
     }
 
     public void loadAppointment(Appointment appointment) {
+        if (appointment == null) {
+            throw new IllegalArgumentException("Appointment is required.");
+        }
+        clearForm();
+        this.appointment = appointment;
         patient.setText(appointment.getPatientId());
         date.setText(appointment.getDate());
     }
@@ -70,28 +82,55 @@ public class DoctorConsultationPanel extends JPanel {
     }
 
     private void saveConsultation() {
+        MedicalRecord record = null;
+        Prescription prescription = null;
         try {
-            MedicalRecord record = recordService.createRecord(patient.getText(), doctor.getUserID(),
+            if (appointment == null) {
+                throw new IllegalStateException("Select an appointment before saving a consultation.");
+            }
+            appointmentService.validateConsultationAppointment(doctor.getUserID(), appointment);
+            boolean hasPrescription = prescriptionService.validateOptionalPrescription(
+                    medicine.getText(), dosage.getText(), duration.getText(), prescriptionNotes.getText());
+            record = recordService.createRecord(patient.getText(), doctor.getUserID(),
                     date.getText(), vitalSigns.getText(), diagnosis.getText(), notes.getText(),
                     labRequest.getText(), imagingRequest.getText());
-            if (!medicine.getText().trim().isEmpty()) {
-                prescriptionService.createPrescription(doctor.getUserID(), record.getRecordId(),
+            if (hasPrescription) {
+                prescription = prescriptionService.createPrescription(doctor.getUserID(), record.getRecordId(),
                         medicine.getText(), dosage.getText(), duration.getText(), prescriptionNotes.getText());
             }
+            appointmentService.completeConsultation(doctor.getUserID(), appointment);
             JOptionPane.showMessageDialog(this, "Consultation saved as " + record.getRecordId(),
                     "Success", JOptionPane.INFORMATION_MESSAGE);
             clearForm();
             afterSave.run();
-        } catch (RuntimeException e) {
-            JOptionPane.showMessageDialog(this, e.getMessage(), "Unable to Save", JOptionPane.ERROR_MESSAGE);
+        } catch (IllegalArgumentException | IllegalStateException | SecurityException
+                | FileOperationException e) {
+            JOptionPane.showMessageDialog(this, rollback(record, prescription, e),
+                    "Unable to Save", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    private void clearForm() {
+    private String rollback(MedicalRecord record, Prescription prescription, RuntimeException failure) {
+        try {
+            if (prescription != null) {
+                prescriptionService.deletePrescription(doctor.getUserID(), prescription);
+            }
+            if (record != null) {
+                recordService.deleteRecord(doctor.getUserID(), record);
+            }
+            return failure.getMessage();
+        } catch (IllegalArgumentException | IllegalStateException | SecurityException
+                | FileOperationException rollbackFailure) {
+            return failure.getMessage() + " Automatic cleanup could not finish: " + rollbackFailure.getMessage();
+        }
+    }
+
+    public void clearForm() {
         for (JTextField field : new JTextField[]{patient, date, vitalSigns, diagnosis,
                 labRequest, imagingRequest, medicine, dosage, duration, prescriptionNotes}) {
             field.setText("");
         }
         notes.setText("");
+        appointment = null;
     }
 }

@@ -23,13 +23,14 @@ public class DoctorDashboard extends BaseDashboard {
         super(user);
         consultationPanel = new DoctorConsultationPanel(user, this::consultationSaved);
         appointmentsPanel = new DoctorAppointmentsPanel(user, appointment -> {
+            consultationPanel.clearForm();
             consultationPanel.loadAppointment(appointment);
             showPage(CONSULTATION);
         });
         historyPanel = new DoctorHistoryPanel(user);
 
         addPage(HOME, new DoctorHomePanel(
-                () -> openAppointments(), () -> showPage(CONSULTATION), () -> openHistory()));
+                this::openAppointments, this::openAppointments, this::openHistory));
         addPage(APPOINTMENTS, appointmentsPanel);
         addPage(CONSULTATION, consultationPanel);
         addPage(HISTORY, historyPanel);
@@ -42,7 +43,6 @@ public class DoctorDashboard extends BaseDashboard {
         navigation.setPreferredSize(new java.awt.Dimension(150, 0));
         navigation.add(navButton(HOME, () -> showPage(HOME)));
         navigation.add(navButton(APPOINTMENTS, this::openAppointments));
-        navigation.add(navButton(CONSULTATION, () -> showPage(CONSULTATION)));
         navigation.add(navButton(HISTORY, this::openHistory));
         return navigation;
     }
