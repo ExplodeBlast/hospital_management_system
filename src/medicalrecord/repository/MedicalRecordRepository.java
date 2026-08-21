@@ -13,6 +13,10 @@ public class MedicalRecordRepository {
         return FileManager.addLine(FileConstants.MEDICAL_RECORDS_FILE, record.toLine());
     }
 
+    public boolean delete(MedicalRecord record) {
+        return FileManager.deleteLine(FileConstants.MEDICAL_RECORDS_FILE, record.toLine());
+    }
+
     public List<MedicalRecord> findAll() {
         List<MedicalRecord> records = new ArrayList<>();
         for (String line : FileManager.readLines(FileConstants.MEDICAL_RECORDS_FILE)) {

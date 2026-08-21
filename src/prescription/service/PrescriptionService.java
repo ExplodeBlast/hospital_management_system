@@ -8,6 +8,7 @@ import medicalrecord.service.MedicalRecordService;
 import prescription.model.Prescription;
 import prescription.repository.PrescriptionRepository;
 import shared.service.CreateNewID;
+import shared.validation.Validator;
 
 /** Validates prescriptions and prevents access to another doctor's records. */
 public class PrescriptionService {
@@ -18,9 +19,10 @@ public class PrescriptionService {
             String medicine, String dosage, String duration, String notes) {
         doctorId = required(doctorId, "Doctor ID");
         recordId = required(recordId, "Medical record ID");
-        medicine = required(medicine, "Medicine");
-        dosage = required(dosage, "Dosage");
-        duration = required(duration, "Duration");
+        validatePrescriptionDetails(medicine, dosage, duration);
+        medicine = medicine.trim();
+        dosage = dosage.trim();
+        duration = duration.trim();
         requireOwnership(doctorId, recordId);
 
         String prescriptionId = CreateNewID.newID(FileConstants.PRESCRIPTIONS_FILE, "PR");
@@ -39,6 +41,26 @@ public class PrescriptionService {
         return repository.findByRecordId(recordId);
     }
 
+    public boolean validateOptionalPrescription(String medicine, String dosage, String duration, String notes) {
+        if (Validator.isEmpty(medicine) && Validator.isEmpty(dosage)
+                && Validator.isEmpty(duration) && Validator.isEmpty(notes)) {
+            return false;
+        }
+        validatePrescriptionDetails(medicine, dosage, duration);
+        return true;
+    }
+
+    public void deletePrescription(String doctorId, Prescription prescription) {
+        doctorId = required(doctorId, "Doctor ID");
+        if (prescription == null) {
+            throw new IllegalArgumentException("Prescription is required.");
+        }
+        requireOwnership(doctorId, prescription.getRecordId());
+        if (!repository.delete(prescription)) {
+            throw new IllegalStateException("Prescription could not be removed.");
+        }
+    }
+
     private void requireOwnership(String doctorId, String recordId) {
         MedicalRecord record = medicalRecordService.findById(recordId);
         if (record == null) {
@@ -54,5 +76,11 @@ public class PrescriptionService {
             throw new IllegalArgumentException(label + " is required.");
         }
         return value.trim();
+    }
+
+    private void validatePrescriptionDetails(String medicine, String dosage, String duration) {
+        required(medicine, "Medicine");
+        required(dosage, "Dosage");
+        required(duration, "Duration");
     }
 }
