@@ -14,7 +14,7 @@ public enum ColumnType implements ColumnValidator {
     PHONE {
         public boolean isValid(String phone) { return Validator.isValidPhone(phone);}
     },
-    /** Anything that parses as a number. */
+    /** Anything that parses as a finite number. */
     NUMBER {
         public boolean isValid(String number) { return Validator.isValidNumber(number);}
     },
@@ -33,5 +33,9 @@ public enum ColumnType implements ColumnValidator {
     /** A date and time such as 2026-08-02T18:31:04. */
     TIMESTAMP {
         public boolean isValid (String value) { return Validator.isValidTimestamp(value);}
+    },
+    /** Any value, including empty — for a column with no format constraint, such as a delimited list. */
+    ANY {
+        public boolean isValid (String value) { return value != null;}
     };
 }

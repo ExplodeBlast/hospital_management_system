@@ -19,7 +19,7 @@ public class RegisterFrame extends JDialog {
     private final JTextField usernameField = new JTextField(15);
     private final JPasswordField passwordField = new JPasswordField(15);
     private final JTextField fullNameField = new JTextField(15);
-    private final JComboBox<String> genderCombo = new JComboBox<>(new String[]{"M", "F"});
+    private final JComboBox<String> genderCombo = new JComboBox<>(User.GENDERS);
     private final JTextField phoneField = new JTextField(15);
     private final JTextField emailField = new JTextField(15);
     private final AuthenticationService authService = new AuthenticationService();

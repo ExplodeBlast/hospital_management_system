@@ -17,6 +17,8 @@ import shared.model.User;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.FlowLayout;
+import java.util.HashSet;
+import java.util.Set;
 
 public abstract class BaseDashboard extends JFrame {
 
@@ -24,6 +26,9 @@ public abstract class BaseDashboard extends JFrame {
     private final CardLayout cards = new CardLayout();
     private final JPanel pages = new JPanel(cards);
     private JLabel welcomeLabel;
+    private JButton homeButton;
+    private String homePageName; // set to whichever page name is registered first
+    private final Set<String> pageNames = new HashSet<>();
     
     public BaseDashboard(User user) {
         super(user.getDashboardTitle());
@@ -51,11 +56,29 @@ public abstract class BaseDashboard extends JFrame {
 
     protected void addPage(String name, JPanel page) {
         pages.add(page, name);
+        pageNames.add(name);
     }
 
-    /** Brings a registered page to the front. */
+    /** Registers a page and marks it as the one "Back to Dashboard" returns to. */
+    protected void addHomePage(String name, JPanel page) {
+        homePageName = name;
+        addPage(name, page);
+    }
+
+    /**
+     * Brings a registered page to the front.
+     * CardLayout silently ignores a name it does not know, which would leave
+     * the user on the current page with the header updated as if they had
+     * moved - so an unregistered name fails loudly instead.
+     * @param name The name the page was registered under.
+     * @throws IllegalArgumentException if no page is registered under that name.
+     */
     protected void showPage(String name) {
+        if (!pageNames.contains(name)) {
+            throw new IllegalArgumentException("No page is registered as \"" + name + "\". Registered pages: " + pageNames);
+        }
         cards.show(pages, name);
+        homeButton.setVisible(!name.equals(homePageName));
     }
 
     private JPanel buildHeader() {
@@ -64,10 +87,12 @@ public abstract class BaseDashboard extends JFrame {
                                         "<br>User Role: " + user.getRole() + "</html>");
 
         // Right: buttons
+        homeButton = new JButton("Back to Dashboard");
         JButton notificationButton = new JButton("Notifications");
         JButton logoutButton = new JButton("Logout");
         JButton profileButton = new JButton("Profile");
 
+        homeButton.addActionListener(e -> showPage(homePageName));
         notificationButton.addActionListener(e -> onNotification());
         logoutButton.addActionListener(e -> onLogout());
         profileButton.addActionListener(e -> onProfile());
@@ -78,6 +103,7 @@ public abstract class BaseDashboard extends JFrame {
         headerPanel.add(welcomeLabel, BorderLayout.WEST);
 
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        buttonPanel.add(homeButton);
         buttonPanel.add(notificationButton);
         buttonPanel.add(logoutButton);
         buttonPanel.add(profileButton);

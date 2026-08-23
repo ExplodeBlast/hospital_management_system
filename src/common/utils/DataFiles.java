@@ -74,6 +74,48 @@ public class DataFiles {
         return true;
     }
 
+    // departments.txt used to be departmentId|name|description. It gained a
+    // fourth doctorIds column, and a row still in the old 3-column format
+    // fails every parse, so the department silently vanishes from the UI.
+    private static final int DEPARTMENTS_COLUMNS_BEFORE_DOCTOR_IDS = 3;
+
+    /**
+     * Brings data files written against an older column layout up to the
+     * current one. Safe to run on every start: a file already in the current
+     * layout is left untouched.
+     * @return true if nothing needed migrating, or every rewrite succeeded.
+     */
+    public static boolean migrate() {
+        return addMissingTrailingColumns(FileConstants.DEPARTMENTS_FILE,
+                                         DEPARTMENTS_COLUMNS_BEFORE_DOCTOR_IDS,
+                                         Department.getColumns().length);
+    }
+
+    /**
+     * Appends the empty trailing columns a file's rows have grown since they
+     * were written. Only rows with exactly the old column count are rewritten -
+     * a row that is short for any other reason is left for selfCheck to report
+     * rather than quietly padded into a valid-looking one.
+     * @param filePath The file to migrate.
+     * @param oldColumns The column count the rows were written with.
+     * @param newColumns The column count the model expects now.
+     * @return true if every row that needed rewriting was rewritten.
+     */
+    private static boolean addMissingTrailingColumns(String filePath, int oldColumns, int newColumns) {
+        if (newColumns <= oldColumns) return true;
+
+        boolean allRewritten = true;
+        for (String line : FileManager.readLines(filePath)) {
+            if (line.split("\\|", -1).length != oldColumns) continue;
+
+            String migrated = line + "|".repeat(newColumns - oldColumns);
+            if (!FileManager.editLine(filePath, line, migrated)) {
+                allRewritten = false;
+            }
+        }
+        return allRewritten;
+    }
+
     /**
      * Checks every data file against its model's column layout.
      * @return A report of every wrong column count and invalid value found.
@@ -103,10 +145,15 @@ public class DataFiles {
         List<String> lines = FileManager.readLines(filePath);
 
         for (int lineNumber = 0; lineNumber < lines.size(); lineNumber++){
-            String [] line = lines.get(lineNumber).split("\\|");
+            // splitLine is the one place that knows how a row is split and
+            // decoded. Going through it means the values checked here are the
+            // same ones the model's fromLine will see - a cell holding an
+            // escaped '|' is validated as '|', not as the literal "%7C".
+            String[] line = FileManager.splitLine(lines.get(lineNumber), columns.length);
 
-            if (line.length != columns.length){
-                report.add(new SelfCheckIssue(filePath, lineNumber + 1, "expected " + columns.length + " columns, found " + line.length));
+            if (line == null){
+                int found = lines.get(lineNumber).split("\\|", -1).length;
+                report.add(new SelfCheckIssue(filePath, lineNumber + 1, "expected " + columns.length + " columns, found " + found));
                 continue;
             }
             for (int columnIndex = 0; columnIndex < columns.length; columnIndex++){
@@ -127,8 +174,9 @@ public class DataFiles {
         User user = new AdminStaff("U001", "admin", EncryptionService.hash("admin"), "Admin", "M", "0000000000", "admin@gmail.com", "ADMIN");
         List<String> lines = FileManager.readLines(FileConstants.USERS_FILE);
         for (String line : lines) {
-            String[] columns = line.split("\\|");
-            if (columns.length > 0 && columns[0].equals(user.getUserID())) {
+            String[] columns = FileManager.splitLine(line, User.getColumns().length);
+            if (columns == null) continue; // a malformed row is not a usable admin
+            if (columns[0].equals(user.getUserID())) {
                 return true; // Admin user already exists
             }
         }

@@ -72,13 +72,15 @@ public class Appointment {
         this.status = status;
     }
 
+    public static final String[] STATUSES = {"BOOKED", "COMPLETED", "CANCELLED", "RESCHEDULED"};
+
     private static final ColumnValidator[] COLUMNS = {
-        ColumnType.TEXT,                                                          // appointmentId
-        ColumnType.TEXT,                                                          // patientId
-        ColumnType.TEXT,                                                          // doctorId
-        ColumnType.DATE,                                                          // date
-        ColumnType.TEXT,                                                          // time
-        ColumnValidator.oneOf("BOOKED", "COMPLETED", "CANCELLED", "RESCHEDULED")  // status
+        ColumnType.TEXT,                                    // appointmentId
+        ColumnType.TEXT,                                    // patientId
+        ColumnType.TEXT,                                    // doctorId
+        ColumnType.DATE,                                    // date
+        ColumnType.TEXT,                                    // time
+        ColumnValidator.oneOf(Appointment.STATUSES)         // status
     };
 
     public static ColumnValidator[] getColumns() {

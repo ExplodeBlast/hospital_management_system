@@ -1,5 +1,8 @@
 package shared.repository;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import shared.model.User;
 
 import common.constants.FileConstants;
@@ -11,6 +14,35 @@ import common.utils.FileManager;
 public class UserRepository {
 
     private static final String FILE_PATH = FileConstants.USERS_FILE;
+
+    /**
+     * Loads every user in the file.
+     * @return A list of all users; empty if the file has none or only malformed rows.
+     */
+    public List<User> findAll() {
+        List<User> users = new ArrayList<>();
+        for (String line : FileManager.readLines(FILE_PATH)) {
+            User user = User.fromLine(line);
+            if (user == null) continue; // skip a malformed row rather than crash
+            users.add(user);
+        }
+        return users;
+    }
+
+    /**
+     * Finds every user with a given role.
+     * @param role The role to look for, such as "DOCTOR".
+     * @return The matching users; empty if there are none.
+     */
+    public List<User> findByRole(String role) {
+        List<User> users = new ArrayList<>();
+        for (User user : findAll()) {
+            if (user.getRole().equals(role)) {
+                users.add(user);
+            }
+        }
+        return users;
+    }
 
     /**
      * Finds the user with a given username.

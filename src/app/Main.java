@@ -25,12 +25,18 @@ public class Main {
     public static void main(String[] args) {
         
         // initalize check files exist
-        
-        SelfCheckReport reports = DataFiles.selfCheck();
 
         if (!DataFiles.ensureExist()) {
             JOptionPane.showMessageDialog(null, "Failed to initialize data files.", "Error", JOptionPane.ERROR_MESSAGE);
         }
+
+        // Runs before the self-check, so rows still in an older column layout
+        // are brought up to date rather than reported as broken on every start.
+        if (!DataFiles.migrate()) {
+            JOptionPane.showMessageDialog(null, "Failed to update the data files to the current format.", "Error", JOptionPane.ERROR_MESSAGE);
+        }
+
+        SelfCheckReport reports = DataFiles.selfCheck();
 
         try {
             if (!DataFiles.ensureAdminUserExists()) {

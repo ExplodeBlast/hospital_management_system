@@ -10,7 +10,7 @@ public class DoctorDashboard extends BaseDashboard {
 
     public DoctorDashboard(User user) {
         super(user);
-        addPage("Home", buildHomePage());
+        addHomePage("Home", buildHomePage());
         showPage("Home");
     }
 

@@ -48,18 +48,29 @@ public class Validator {
     /**
      * Checks that a value can be read as a number.
      * @param value The value to check.
-     * @return true if it parses as a double.
+     * @return true if it parses as a finite double.
      */
     public static boolean isValidNumber(String value) {
         if (value == null) {
             return false;
         }
         try {
-            Double.parseDouble(value);
-            return true;
+            // "NaN" and "Infinity" parse happily but are not a usable fee, bed
+            // count or coverage amount - and NaN is not even equal to itself,
+            // so it silently defeats every "has this changed?" check downstream.
+            return Double.isFinite(Double.parseDouble(value));
         } catch (NumberFormatException e) {
             return false;
         }
+    }
+
+    /**
+     * Checks that a value is a number that is not negative.
+     * @param value The value to check.
+     * @return true if it is a finite number of zero or more.
+     */
+    public static boolean isValidPositiveNumber(String value) {
+        return isValidNumber(value) && Double.parseDouble(value) >= 0;
     }
 
     /**

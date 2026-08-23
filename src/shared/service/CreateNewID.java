@@ -37,7 +37,7 @@ public class CreateNewID {
         int maxId = 0;
 
         for (String line : FileManager.readLines(filePath)) {
-            String[] fields = line.split("\\|");
+            String[] fields = line.split("\\|", -1); // -1 keeps trailing empty columns, as splitLine does
             if (fields.length <= ID_COLUMN) {
                 continue; // skip blank/malformed line instead of crashing
             }

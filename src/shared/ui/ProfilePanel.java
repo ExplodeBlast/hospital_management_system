@@ -41,7 +41,7 @@ public class ProfilePanel extends JDialog {
     private final JTextField usernameField = new JTextField(15);
     private final JTextField phoneField = new JTextField(15);
     private final JTextField emailField = new JTextField(15);
-    private final JComboBox<String> genderCombo = new JComboBox<>(new String[]{"M", "F"});
+    private final JComboBox<String> genderCombo = new JComboBox<>(User.GENDERS);
 
     public ProfilePanel(JFrame parent, User user) {
         super(parent, "Profile", true);

@@ -23,6 +23,9 @@ public abstract class User {
     private String email;
     private String role;
 
+    public static final String[] ROLES = {"DOCTOR", "PATIENT", "ADMIN", "MANAGER"};
+    public static final String[] GENDERS = {"M", "F"};
+
     /**
      * Creates a user. Called by the subclass constructors.
      * @param userID The user's unique ID.
@@ -108,10 +111,10 @@ public abstract class User {
         ColumnType.TEXT,                                              // username
         ColumnType.TEXT,                                              // password
         ColumnType.TEXT,                                              // fullName
-        ColumnValidator.oneOf("M","F"),                               // gender
+        ColumnValidator.oneOf(User.GENDERS),                          // gender
         ColumnType.PHONE,                                             // phone
         ColumnType.EMAIL,                                             // email
-        ColumnValidator.oneOf("DOCTOR","PATIENT","ADMIN","MANAGER")   // role
+        ColumnValidator.oneOf(User.ROLES)                             // role
     };
 
     public static ColumnValidator[] getColumns() {

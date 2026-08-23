@@ -108,13 +108,24 @@ Full guide: [../todo/dashboard-routing.md](../todo/dashboard-routing.md)
 
 Admin features moved here from Member 4 — see below.
 
-* [ ] CRUD users *(needs `UserRepository.updateUser` + `deleteUser`)*
-* [ ] CRUD departments
-* [ ] CRUD wards
-* [ ] Assign doctors
-* [ ] Consultation rates
-* [ ] Insurance
-* [ ] Shift management
+* [x] CRUD users — `admin/ui/UserManagement.java`
+* [x] CRUD departments — `admin/ui/DepartmentManagement.java`
+* [x] CRUD wards — `admin/ui/WardManagement.java`
+* [x] Assign doctors — `admin/ui/DoctorDepartmentManagement.java`. Stored as a
+      `doctorIds` list on `Department` (in `departments.txt`) rather than a
+      field on `Doctor`, since `Doctor` has no column layout of its own — it
+      uses `User`'s 8-column format directly, and `users.txt` already has real
+      rows, so a doctor-only extra column there would need a migration and
+      would touch Member 3's `doctor/model/Doctor.java`. `Department` was
+      empty on disk, so growing its own column layout was the lower-risk move.
+* [x] Consultation rates — `admin/ui/ConsultationRateManagement.java`. Keyed
+      by doctorId rather than a generated ID — "Add" picks a doctor who
+      doesn't have a rate yet instead of creating a new record.
+* [x] Insurance — `admin/ui/InsuranceManagement.java`
+* [ ] Shift management — not started. `DoctorShift` lives in `manager/model/`
+      (Member 4's folder), and Member 4's own section separately lists
+      "Doctor shifts" as his task — check with him before building an
+      Admin-side screen over the same file, to avoid duplicating his work.
 
 ### Extra Features
 
@@ -145,23 +156,31 @@ shared/model/          User   (the four role subclasses now live in their owning
                               medicalrecord/model, Patient in patient/model)
 shared/repository/     UserRepository
 shared/service/        CreateNewID, ProfileService
-shared/ui/             BaseDashboard, ProfilePanel
-shared/validation/     Validator, ColumnValidator, ColumnType
+shared/ui/             BaseDashboard, ProfilePanel, CrudTablePanel
+                       (CrudTablePanel is the reusable Add/Edit/Delete table +
+                       toolbar every Admin screen below is built on)
+shared/validation/     Validator, ColumnValidator, ColumnType (+ ColumnType.ANY,
+                       added for Department's doctorIds column — a value with
+                       no format constraint, including empty)
 
 auth/service/          AuthenticationService, EncryptionService
 auth/ui/               LoginFrame, RegisterFrame, DashboardRouter
 
-admin/model/           Department, Ward, ConsultationRate, Insurance   (exist)
-admin/repository/  service/
-admin/ui/AdminDashboard.java
+admin/model/           Department (now also carries doctorIds), Ward,
+                       ConsultationRate, Insurance
+admin/repository/      DepartmentRepository, WardsRepository, InsuranceRepository,
+                       ConsultationRateRepository
+admin/ui/               AdminDashboard.java, UserManagement, DepartmentManagement,
+                       WardManagement, InsuranceManagement,
+                       ConsultationRateManagement, DoctorDepartmentManagement
 
 notification/          Notification, NotificationRepository,
                        NotificationService, NotificationFrame
 audit/                 Audit, AuditRepository, AuditService
 ```
 
-Admin data files: `departments.txt`, `wards.txt`, `consultation_rates.txt`,
-`insurance.txt`
+Admin data files: `departments.txt` (now `departmentId|name|description|doctorIds`),
+`wards.txt`, `consultation_rates.txt`, `insurance.txt`
 
 ### Dropped from the plan
 

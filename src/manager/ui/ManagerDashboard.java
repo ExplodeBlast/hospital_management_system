@@ -10,7 +10,7 @@ public class ManagerDashboard extends BaseDashboard {
 
     public ManagerDashboard(User user) {
         super(user);
-        addPage("Home", buildHomePage());
+        addHomePage("Home", buildHomePage());
         showPage("Home");
     }
 
