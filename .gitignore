@@ -17,6 +17,9 @@ lib/
 # superpowers skill working docs (design specs) - local planning only, not tracked
 docs/superpowers/
 
+# Isolated development worktrees
+.worktrees/
+
 # App data files are created at runtime by DataFiles.ensureExist(); keep the
 # folder (needed as the parent dir for file creation), not the generated data
 data/*
