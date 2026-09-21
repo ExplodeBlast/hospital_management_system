@@ -29,7 +29,7 @@ public class DoctorDashboard extends BaseDashboard {
         });
         historyPanel = new DoctorHistoryPanel(user);
 
-        addPage(HOME, new DoctorHomePanel(
+        addHomePage(HOME, new DoctorHomePanel(
                 this::openAppointments, this::openAppointments, this::openHistory));
         addPage(APPOINTMENTS, appointmentsPanel);
         addPage(CONSULTATION, consultationPanel);
