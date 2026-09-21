@@ -35,4 +35,6 @@ public class FileConstants {
         CONSULTATION_RATES_FILE, INSURANCE_FILE,
         NOTIFICATIONS_FILE, ACTIVITY_LOG_FILE
     };
+
+    public static final String[] SALT_FOR_ENCRYPTION = {"s@lt1", "s@lt2", "s@lt3", "s@lt4", "s@lt5"};
 }

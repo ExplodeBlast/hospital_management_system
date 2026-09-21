@@ -108,11 +108,6 @@ public class AuthenticationService {
      */
     public boolean matches (String plainText, String hashed){
         String hashedPlainText = EncryptionService.hash(plainText);
-
-        if (!hashedPlainText.equals(hashed)){
-            return false;
-        } else {
-            return true;
-        }
+        return hashedPlainText.equals(hashed);
     }
 }
