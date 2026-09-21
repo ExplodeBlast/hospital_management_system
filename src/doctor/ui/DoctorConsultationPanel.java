@@ -2,8 +2,10 @@ package doctor.ui;
 
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
+import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -11,7 +13,11 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 
+import admin.model.Insurance;
 import appointment.model.Appointment;
+import billing.model.Billing;
+import billing.repository.BillingRepository;
+import billing.service.BillingService;
 import common.utils.FileOperationException;
 import doctor.service.DoctorAppointmentService;
 import medicalrecord.model.MedicalRecord;
@@ -27,6 +33,7 @@ public class DoctorConsultationPanel extends JPanel {
     private final MedicalRecordService recordService = new MedicalRecordService();
     private final PrescriptionService prescriptionService = new PrescriptionService();
     private final DoctorAppointmentService appointmentService = new DoctorAppointmentService();
+    private final BillingService billingService = new BillingService(new BillingRepository());
     private final JTextField patient = new JTextField();
     private final JTextField date = new JTextField();
     private final JTextField vitalSigns = new JTextField();
@@ -38,16 +45,23 @@ public class DoctorConsultationPanel extends JPanel {
     private final JTextField dosage = new JTextField();
     private final JTextField duration = new JTextField();
     private final JTextField prescriptionNotes = new JTextField();
+    private final JComboBox<String> insurance = new JComboBox<>();
+    private final List<Insurance> insuranceChoices; // mirrors insurance items by index; index 0 is "None"
     private Appointment appointment;
 
     public DoctorConsultationPanel(User doctor, Runnable afterSave) {
         this.doctor = doctor;
         this.afterSave = afterSave;
+        insuranceChoices = billingService.getInsuranceOptions();
+        insurance.addItem("None");
+        for (Insurance plan : insuranceChoices) {
+            insurance.addItem(plan.getName());
+        }
         patient.setEditable(false);
         date.setEditable(false);
         setLayout(new BorderLayout(10, 10));
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        JPanel fields = new JPanel(new GridLayout(11, 2, 8, 8));
+        JPanel fields = new JPanel(new GridLayout(12, 2, 8, 8));
         addField(fields, "Patient ID", patient);
         addField(fields, "Visit Date (YYYY-MM-DD)", date);
         addField(fields, "Vital Signs", vitalSigns);
@@ -60,6 +74,8 @@ public class DoctorConsultationPanel extends JPanel {
         addField(fields, "Dosage", dosage);
         addField(fields, "Duration", duration);
         addField(fields, "Prescription Instructions", prescriptionNotes);
+        fields.add(new JLabel("Patient Insurance"));
+        fields.add(insurance);
         add(new JScrollPane(fields), BorderLayout.CENTER);
         JButton save = new JButton("Save Consultation");
         save.addActionListener(e -> saveConsultation());
@@ -84,6 +100,7 @@ public class DoctorConsultationPanel extends JPanel {
     private void saveConsultation() {
         MedicalRecord record = null;
         Prescription prescription = null;
+        Billing bill = null;
         try {
             if (appointment == null) {
                 throw new IllegalStateException("Select an appointment before saving a consultation.");
@@ -98,20 +115,33 @@ public class DoctorConsultationPanel extends JPanel {
                 prescription = prescriptionService.createPrescription(doctor.getUserID(), record.getRecordId(),
                         medicine.getText(), dosage.getText(), duration.getText(), prescriptionNotes.getText());
             }
+            bill = billingService.createBill(patient.getText(), doctor.getUserID(), selectedInsuranceId());
             appointmentService.completeConsultation(doctor.getUserID(), appointment);
-            JOptionPane.showMessageDialog(this, "Consultation saved as " + record.getRecordId(),
+            JOptionPane.showMessageDialog(this, "Consultation saved as " + record.getRecordId()
+                    + "\nBill " + bill.getBillId() + ": patient pays RM "
+                    + String.format("%.2f", bill.getFinalAmount()),
                     "Success", JOptionPane.INFORMATION_MESSAGE);
             clearForm();
             afterSave.run();
         } catch (IllegalArgumentException | IllegalStateException | SecurityException
                 | FileOperationException e) {
-            JOptionPane.showMessageDialog(this, rollback(record, prescription, e),
+            JOptionPane.showMessageDialog(this, rollback(record, prescription, bill, e),
                     "Unable to Save", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    private String rollback(MedicalRecord record, Prescription prescription, RuntimeException failure) {
+    /** The insurance ID for the selected dropdown item, or null for "None". */
+    private String selectedInsuranceId() {
+        int index = insurance.getSelectedIndex();
+        return index <= 0 ? null : insuranceChoices.get(index - 1).getInsuranceId();
+    }
+
+    private String rollback(MedicalRecord record, Prescription prescription, Billing bill,
+                            RuntimeException failure) {
         try {
+            if (bill != null) {
+                billingService.deleteBill(bill.getBillId());
+            }
             if (prescription != null) {
                 prescriptionService.deletePrescription(doctor.getUserID(), prescription);
             }
@@ -131,6 +161,7 @@ public class DoctorConsultationPanel extends JPanel {
             field.setText("");
         }
         notes.setText("");
+        insurance.setSelectedIndex(0);
         appointment = null;
     }
 }
