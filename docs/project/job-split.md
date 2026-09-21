@@ -100,9 +100,32 @@ Full guide: [../todo/dashboard-routing.md](../todo/dashboard-routing.md)
 ### Phase 3 — Integration & wrap-up
 
 * [ ] Dashboard statistics — needs the other modules' data first
-* [ ] Integration of all modules
-* [ ] Final testing & bug fixing
-* [ ] Git repository management & final merge
+* [x] Integration of all modules — the cross-module wiring nobody's folder
+      covered on its own:
+      - Doctor's **Save Consultation** now creates the bill
+        (`DoctorConsultationPanel` → `BillingService.createBill`, priced from
+        Admin's consultation rate and the insurance plan the doctor picks).
+        Before this nothing wrote `billing.txt`, so revenue was always 0.
+      - Patient's **Medical History** and **My Prescriptions** screens read
+        Member 3's data through `MedicalRecordService.getRecordsForPatient` and
+        `PrescriptionService.getPrescriptionsForPatient` (patient-guarded, the
+        same way the doctor reads are doctor-guarded).
+      - `ReportService` now reads `users.txt`, `appointments.txt`,
+        `feedback.txt` and `departments.txt` — the three counts that were
+        hardcoded to 0 are real, and average rating + department statistics
+        were added.
+      - Manager dashboard reuses `admin/ui/DepartmentManagement` for its
+        Departments page.
+* [x] Final testing & bug fixing — every module now has functional tests
+      (119 in total, CI green). Bugs fixed on the way in:
+      `rescheduleAppointment` never changed the date/time; `hasConflict`
+      ignored RESCHEDULED so a moved slot could be double-booked;
+      `feature/patient` did not compile against current `FileManager` /
+      `BaseDashboard`; `Revenue-and-report` had its files at the repo root
+      instead of `src/`, so CI never built them.
+* [x] Git repository management & final merge — `feature/patient`, `DOCTOR`
+      and `Revenue-and-report` merged into `master`; `manager` was a subset of
+      `Revenue-and-report` and is dropped.
 
 ### Admin Module (now owned by Member 1)
 
@@ -122,10 +145,15 @@ Admin features moved here from Member 4 — see below.
       by doctorId rather than a generated ID — "Add" picks a doctor who
       doesn't have a rate yet instead of creating a new record.
 * [x] Insurance — `admin/ui/InsuranceManagement.java`
-* [ ] Shift management — not started. `DoctorShift` lives in `manager/model/`
-      (Member 4's folder), and Member 4's own section separately lists
-      "Doctor shifts" as his task — check with him before building an
-      Admin-side screen over the same file, to avoid duplicating his work.
+* [x] Shift management — built by Member 4 as the Doctor Shifts page on
+      `manager/ui/ManagerDashboard`, which is where the requirements put it.
+      No Admin-side screen.
+* [x] Consultation rooms, labs, X-ray rooms — `admin/ui/FacilityManagement.java`.
+      One screen for all three: a `Facility` has a `FacilityType`
+      (CONSULTATION_ROOM / LAB / XRAY_ROOM) that picks which rows it shows and
+      the ID prefix (CR, L, XR). `AdminDashboard` registers it three times.
+      All three live in `facilities.txt` rather than three near-identical
+      files.
 
 ### Extra Features
 
@@ -167,12 +195,13 @@ auth/service/          AuthenticationService, EncryptionService
 auth/ui/               LoginFrame, RegisterFrame, DashboardRouter
 
 admin/model/           Department (now also carries doctorIds), Ward,
-                       ConsultationRate, Insurance
+                       ConsultationRate, Insurance, Facility, FacilityType
 admin/repository/      DepartmentRepository, WardsRepository, InsuranceRepository,
-                       ConsultationRateRepository
+                       ConsultationRateRepository, FacilityRepository
 admin/ui/               AdminDashboard.java, UserManagement, DepartmentManagement,
                        WardManagement, InsuranceManagement,
-                       ConsultationRateManagement, DoctorDepartmentManagement
+                       ConsultationRateManagement, DoctorDepartmentManagement,
+                       FacilityManagement
 
 notification/          Notification, NotificationRepository,
                        NotificationService, NotificationFrame
@@ -180,7 +209,8 @@ audit/                 Audit, AuditRepository, AuditService
 ```
 
 Admin data files: `departments.txt` (now `departmentId|name|description|doctorIds`),
-`wards.txt`, `consultation_rates.txt`, `insurance.txt`
+`wards.txt`, `consultation_rates.txt`, `insurance.txt`,
+`facilities.txt` (`facilityId|type|name|status`)
 
 ### Dropped from the plan
 
@@ -205,34 +235,38 @@ and needs no UI at all.
       four roles as `shared/ui/ProfilePanel`, reached from the Profile button in
       `BaseDashboard`. Every field it edits lives on `User`, so there is nothing
       patient-specific to add. Don't build a second one.
-* [ ] View doctors
-* [ ] Book appointment
-* [ ] Cancel appointment
-* [ ] Reschedule appointment
-* [ ] Appointment conflict checking
-* [ ] View prescriptions *(read-only view of Member 3's data)*
-* [ ] View medical history *(read-only view of Member 3's data)*
-* [ ] Give ratings (`Feedback`)
+* [x] View doctors — `ViewDoctorsPanel`
+* [x] Book appointment — `BookAppointmentPanel`
+* [x] Cancel appointment — `ViewAppointmentsPanel`
+* [x] Reschedule appointment — `ViewAppointmentsPanel` "Reschedule Selected"
+* [x] Appointment conflict checking — `AppointmentRepository.hasConflict`
+      (BOOKED, RESCHEDULED and COMPLETED all hold their slot)
+* [x] View prescriptions *(read-only view of Member 3's data)* — `ViewPrescriptionsPanel`
+* [x] View medical history *(read-only view of Member 3's data)* — `ViewMedicalHistoryPanel`
+* [x] Give ratings (`Feedback`) — `RateDoctorPanel`
 
 ### Extra Features
 
-* [ ] Duplicate patient ID validation
-* [ ] Consultation date validation
+* [x] Duplicate patient ID validation — `PatientService.isPatientIdUnique`
+* [x] Consultation date validation — `PatientService.isValidConsultationDate`
+      (format only; no future-date check yet)
 * [ ] Appointment Statistics report
-* [ ] Bonus UI (search/sort/filter, confirmation dialogs)
+* [ ] Bonus UI (search/sort/filter, confirmation dialogs) — cancel asks to confirm; no search/sort
 
 ### Files
 
 ```
-appointment/model/Appointment.java        (exists)
-appointment/repository/
-appointment/service/
-appointment/ui/
+appointment/model/Appointment.java
+appointment/repository/AppointmentRepository.java
+appointment/service/AppointmentService.java
+appointment/ui/                            (empty - the patient screens cover it)
 
-patient/model/Feedback.java               (exists)
-patient/repository/
-patient/service/
-patient/ui/PatientDashboard.java
+patient/model/Feedback.java, Patient.java
+patient/repository/FeedbackRepository.java, PatientRepository.java
+patient/service/FeedbackService.java, PatientService.java
+patient/ui/PatientDashboard.java, ViewDoctorsPanel, BookAppointmentPanel,
+           ViewAppointmentsPanel, RateDoctorPanel, ViewMedicalHistoryPanel,
+           ViewPrescriptionsPanel
 ```
 
 Data files: `appointments.txt`, `feedback.txt`
@@ -251,13 +285,13 @@ through `recordId` — read the model before you start.
       four roles as `shared/ui/ProfilePanel`, reached from the Profile button in
       `BaseDashboard`. Every field it edits lives on `User`, so there is nothing
       doctor-specific to add. Don't build a second one.
-* [ ] View appointments *(reads Member 2's data)*
-* [ ] Consultation notes
-* [ ] Vital signs
-* [ ] Prescription
-* [ ] Lab request
-* [ ] Imaging request
-* [ ] Medicine inventory deduction
+* [x] View appointments *(reads Member 2's data)* — `DoctorAppointmentsPanel`
+* [x] Consultation notes — `DoctorConsultationPanel`
+* [x] Vital signs — `DoctorConsultationPanel`
+* [x] Prescription — `DoctorConsultationPanel` (optional section of the same form)
+* [x] Lab request — `DoctorConsultationPanel`
+* [x] Imaging request — `DoctorConsultationPanel` (one field covers imaging and X-ray)
+* [ ] Medicine inventory deduction — needs the inventory below first
 
 ### Extra Features
 
@@ -271,18 +305,26 @@ through `recordId` — read the model before you start.
 ### Files
 
 ```
-medicalrecord/model/MedicalRecord.java    (exists)
-medicalrecord/repository/  service/
+medicalrecord/model/MedicalRecord.java, MedicalManager.java
+medicalrecord/repository/MedicalRecordRepository.java
+medicalrecord/service/MedicalRecordService.java
 
-prescription/model/Prescription.java      (exists)
-prescription/repository/  service/
+prescription/model/Prescription.java
+prescription/repository/PrescriptionRepository.java
+prescription/service/PrescriptionService.java
 
-inventory/                                (empty — Medicine lives here)
+inventory/                                (still empty — Medicine lives here)
 
-doctor/model/Doctor.java                  (exists — the `User` subclass)
-doctor/repository/  service/
-doctor/ui/DoctorDashboard.java
+doctor/model/Doctor.java                  (the `User` subclass)
+doctor/repository/DoctorAppointmentRepository.java
+doctor/service/DoctorAppointmentService.java
+doctor/ui/DoctorDashboard.java, DoctorHomePanel, DoctorAppointmentsPanel,
+          DoctorConsultationPanel, DoctorHistoryPanel
+doctor/docs/                              (design + implementation plan)
 ```
+
+Saving a consultation also marks the appointment COMPLETED and creates the
+patient's bill — see Member 1's integration notes.
 
 Data files: `medical_records.txt`, `prescriptions.txt`, `medicine_inventory.txt`
 
@@ -297,9 +339,12 @@ exists.
 
 ### Medical Manager
 
-* [ ] Reports
-* [ ] Revenue
-* [ ] Doctor shifts
+* [x] Reports — `ManagerDashboard` Reports page: three Swing tables
+      (hospital summary, doctor ratings, department statistics)
+* [x] Revenue — `ManagerDashboard` Revenue page
+* [x] Doctor shifts — `ManagerDashboard` Doctor Shifts page
+* [x] Departments — reuses `admin/ui/DepartmentManagement` (the requirements
+      list department CRUD under the Manager too)
 
 ### Extra Features
 
@@ -312,14 +357,18 @@ exists.
 ### Files
 
 ```
-manager/model/DoctorShift.java                                   (exists)
-manager/repository/  service/
-manager/ui/ManagerDashboard.java
+manager/model/DoctorShift.java
+manager/repository/DoctorShiftRepository.java
+manager/service/DoctorShiftService.java
+manager/ui/ManagerDashboard.java, DatePickerField, TimePickerField
 
-billing/model/Billing.java                                       (exists)
-billing/repository/  service/
+billing/model/Billing.java
+billing/repository/BillingRepository.java
+billing/service/BillingService.java      (createBill is called from the
+                                          Doctor's consultation screen)
 
-report/          (empty — reports live here)
+report/HospitalReport.java, ReportService.java, DoctorRating.java,
+       DepartmentStatistic.java
 ```
 
 Data files: `doctor_shifts.txt`, `billing.txt`
@@ -339,22 +388,11 @@ Data files: `doctor_shifts.txt`, `billing.txt`
 
 # Git Workflow
 
-The repository currently has **one branch, `master`**. `develop` and the
-`feature/*` branches described below do not exist yet — Member 1 creates them
-before the others start.
+Everyone's feature branch has been merged into `master` (`feature/patient`,
+`DOCTOR`, `Revenue-and-report`; Member 1's work went in directly). There was
+never a need for a separate `develop` branch, so there isn't one.
 
-```
-master        stable code only
-└── develop   integration branch
-    ├── feature/core       Member 1
-    ├── feature/admin      Member 1
-    ├── feature/patient    Member 2
-    ├── feature/doctor     Member 3
-    └── feature/manager    Member 4
-```
-
-Work on your own branch, then PR into `develop`. Merge `develop` into `master`
-only when everything is integrated.
+From here: branch off `master`, PR back into `master`.
 
 `master` is protected: a PR needs **1 approving review**, the `test` check must
 pass, and `.github/CODEOWNERS` makes Member 1 a required reviewer on every file.
