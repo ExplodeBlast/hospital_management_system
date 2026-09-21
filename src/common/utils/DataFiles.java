@@ -11,6 +11,7 @@ import admin.model.AdminStaff;
 import admin.model.ConsultationRate;
 import admin.model.Department;
 import admin.model.Insurance;
+import admin.model.Facility;
 import admin.model.Ward;
 import appointment.model.Appointment;
 import audit.model.Audit;
@@ -46,6 +47,7 @@ public class DataFiles {
         SCHEMAS.put(FileConstants.PRESCRIPTIONS_FILE, Prescription.getColumns());
         SCHEMAS.put(FileConstants.DEPARTMENTS_FILE, Department.getColumns());
         SCHEMAS.put(FileConstants.WARDS_FILE, Ward.getColumns());
+        SCHEMAS.put(FileConstants.FACILITIES_FILE, Facility.getColumns());
         SCHEMAS.put(FileConstants.FEEDBACK_FILE, Feedback.getColumns());
         SCHEMAS.put(FileConstants.BILLING_FILE, Billing.getColumns());
         SCHEMAS.put(FileConstants.DOCTOR_SHIFTS_FILE, DoctorShift.getColumns());

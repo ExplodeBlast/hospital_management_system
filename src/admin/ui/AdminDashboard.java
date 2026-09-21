@@ -11,6 +11,7 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 
+import admin.model.FacilityType;
 import shared.model.User;
 import shared.ui.BaseDashboard;
 
@@ -25,6 +26,9 @@ public class AdminDashboard extends BaseDashboard {
         addPage("Insurance Management", new InsuranceManagement());
         addPage("Consultation Management", new ConsultationRateManagement());
         addPage("Assign Doctors", new DoctorDepartmentManagement());
+        addPage("Consultation Rooms", new FacilityManagement(FacilityType.CONSULTATION_ROOM));
+        addPage("Labs", new FacilityManagement(FacilityType.LAB));
+        addPage("X-Ray Rooms", new FacilityManagement(FacilityType.XRAY_ROOM));
         showPage("Dashboard");
     }
 
@@ -73,6 +77,18 @@ public class AdminDashboard extends BaseDashboard {
         JButton InsuranceButton = new JButton("Insurance Management");
         InsuranceButton.addActionListener(e -> showPage("Insurance Management"));
         buttons.add(InsuranceButton);
+
+        JButton roomsButton = new JButton("Consultation Rooms");
+        roomsButton.addActionListener(e -> showPage("Consultation Rooms"));
+        buttons.add(roomsButton);
+
+        JButton labsButton = new JButton("Labs");
+        labsButton.addActionListener(e -> showPage("Labs"));
+        buttons.add(labsButton);
+
+        JButton xrayButton = new JButton("X-Ray Rooms");
+        xrayButton.addActionListener(e -> showPage("X-Ray Rooms"));
+        buttons.add(xrayButton);
 
         return buttons;
     }
