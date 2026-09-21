@@ -11,6 +11,10 @@ import patient.model.Feedback;
 import patient.model.Patient;
 import patient.repository.FeedbackRepository;
 import patient.repository.PatientRepository;
+import medicalrecord.model.MedicalRecord;
+import medicalrecord.service.MedicalRecordService;
+import prescription.model.Prescription;
+import prescription.service.PrescriptionService;
 import shared.model.User;
 import shared.repository.UserRepository;
 
@@ -22,6 +26,8 @@ public class PatientService {
     private final FeedbackRepository feedbackRepository = new FeedbackRepository();
     private final AppointmentRepository appointmentRepository = new AppointmentRepository();
     private final UserRepository userRepository = new UserRepository();
+    private final MedicalRecordService medicalRecordService = new MedicalRecordService();
+    private final PrescriptionService prescriptionService = new PrescriptionService();
 
     /**
      * Gets a patient by their ID.
@@ -138,6 +144,28 @@ public class PatientService {
      */
     public List<Appointment> getPatientAppointments(String patientId) {
         return appointmentRepository.findByPatientId(patientId);
+    }
+
+    /**
+     * Gets a patient's medical history, oldest visit first.
+     * @param patientId The patient ID.
+     * @return The patient's medical records.
+     */
+    public List<MedicalRecord> getMedicalHistory(String patientId) {
+        return medicalRecordService.getRecordsForPatient(patientId);
+    }
+
+    /**
+     * Gets every prescription a doctor has issued to the patient, across all visits.
+     * @param patientId The patient ID.
+     * @return The patient's prescriptions.
+     */
+    public List<Prescription> getPrescriptions(String patientId) {
+        List<Prescription> result = new java.util.ArrayList<>();
+        for (MedicalRecord record : getMedicalHistory(patientId)) {
+            result.addAll(prescriptionService.getPrescriptionsForPatient(patientId, record));
+        }
+        return result;
     }
 
     /**

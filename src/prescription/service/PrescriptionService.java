@@ -41,6 +41,15 @@ public class PrescriptionService {
         return repository.findByRecordId(recordId);
     }
 
+    /** A patient may only read prescriptions attached to their own medical records. */
+    public List<Prescription> getPrescriptionsForPatient(String patientId, MedicalRecord record) {
+        patientId = required(patientId, "Patient ID");
+        if (record == null || !patientId.equals(record.getPatientId())) {
+            throw new SecurityException("The medical record belongs to another patient.");
+        }
+        return repository.findByRecordId(record.getRecordId());
+    }
+
     public boolean validateOptionalPrescription(String medicine, String dosage, String duration, String notes) {
         if (Validator.isEmpty(medicine) && Validator.isEmpty(dosage)
                 && Validator.isEmpty(duration) && Validator.isEmpty(notes)) {

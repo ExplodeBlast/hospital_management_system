@@ -40,6 +40,10 @@ public class MedicalRecordService {
         return repository.findByDoctorId(required(doctorId, "Doctor ID"));
     }
 
+    public List<MedicalRecord> getRecordsForPatient(String patientId) {
+        return repository.findByPatientId(required(patientId, "Patient ID"));
+    }
+
     public MedicalRecord findById(String recordId) {
         if (Validator.isEmpty(recordId)) return null;
         return repository.findById(recordId.trim());
