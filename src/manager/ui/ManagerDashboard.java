@@ -16,6 +16,8 @@ import manager.service.DoctorShiftService;
 import billing.repository.BillingRepository;
 import billing.service.BillingService;
 
+import report.DepartmentStatistic;
+import report.DoctorRating;
 import report.HospitalReport;
 import report.ReportService;
 
@@ -316,22 +318,8 @@ public class ManagerDashboard extends BaseDashboard {
         title.setFont(new Font("Arial", Font.BOLD, 24));
         panel.add(title, BorderLayout.NORTH);
 
-        JPanel summaryPanel = new JPanel(new GridLayout(4, 1, 10, 10));
-        JLabel totalBillsLabel = new JLabel();
-        JLabel consultationLabel = new JLabel();
-        JLabel insuranceLabel = new JLabel();
-        JLabel revenueLabel = new JLabel();
-
-        totalBillsLabel.setFont(new Font("Arial", Font.PLAIN, 18));
-        consultationLabel.setFont(new Font("Arial", Font.PLAIN, 18));
-        insuranceLabel.setFont(new Font("Arial", Font.PLAIN, 18));
-        revenueLabel.setFont(new Font("Arial", Font.BOLD, 20));
-
-        summaryPanel.add(totalBillsLabel);
-        summaryPanel.add(consultationLabel);
-        summaryPanel.add(insuranceLabel);
-        summaryPanel.add(revenueLabel);
-        panel.add(summaryPanel, BorderLayout.CENTER);
+        DefaultTableModel revenueModel = createReportTableModel("Item", "Amount");
+        panel.add(new JScrollPane(new JTable(revenueModel)), BorderLayout.CENTER);
 
         JPanel bottomPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         JButton refreshButton = new JButton("Refresh");
@@ -340,15 +328,11 @@ public class ManagerDashboard extends BaseDashboard {
         panel.add(bottomPanel, BorderLayout.SOUTH);
 
         Runnable refreshRevenue = () -> {
-            int totalBills = billingService.getTotalBillCount();
-            double consultationFees = billingService.getTotalConsultationFees();
-            double insurance = billingService.getTotalInsuranceDeduction();
-            double revenue = billingService.getTotalRevenue();
-
-            totalBillsLabel.setText("Total Bills: " + totalBills);
-            consultationLabel.setText(String.format("Total Consultation Fees: RM %.2f", consultationFees));
-            insuranceLabel.setText(String.format("Total Insurance Deduction: RM %.2f", insurance));
-            revenueLabel.setText(String.format("Total Revenue: RM %.2f", revenue));
+            revenueModel.setRowCount(0);
+            revenueModel.addRow(new Object[]{"Total Bills", billingService.getTotalBillCount()});
+            revenueModel.addRow(new Object[]{"Total Consultation Fees", money(billingService.getTotalConsultationFees())});
+            revenueModel.addRow(new Object[]{"Total Insurance Deduction", money(billingService.getTotalInsuranceDeduction())});
+            revenueModel.addRow(new Object[]{"Total Revenue", money(billingService.getTotalRevenue())});
         };
 
         refreshButton.addActionListener(e -> refreshRevenue.run());
@@ -367,43 +351,17 @@ public class ManagerDashboard extends BaseDashboard {
         title.setFont(new Font("Arial", Font.BOLD, 24));
         panel.add(title, BorderLayout.NORTH);
 
-        JPanel reportPanel = new JPanel(new GridLayout(0, 1, 8, 8));
+        // One table per section, stacked top to bottom
+        DefaultTableModel summaryModel = createReportTableModel("Metric", "Value");
+        DefaultTableModel ratingsModel = createReportTableModel("Doctor ID", "Doctor", "Ratings", "Average Rating");
+        DefaultTableModel departmentModel = createReportTableModel("Department", "Doctors", "Appointments");
 
-        JLabel patientsLabel = new JLabel();
-        JLabel doctorsLabel = new JLabel();
-        JLabel appointmentsLabel = new JLabel();
-        JLabel shiftsLabel = new JLabel();
-
-        JLabel billsLabel = new JLabel();
-        JLabel consultationLabel = new JLabel();
-        JLabel insuranceLabel = new JLabel();
-        JLabel revenueLabel = new JLabel();
-
-        Font normalFont = new Font("Arial", Font.PLAIN, 17);
-        Font revenueFont = new Font("Arial", Font.BOLD, 19);
-
-        patientsLabel.setFont(normalFont);
-        doctorsLabel.setFont(normalFont);
-        appointmentsLabel.setFont(normalFont);
-        shiftsLabel.setFont(normalFont);
-        billsLabel.setFont(normalFont);
-        consultationLabel.setFont(normalFont);
-        insuranceLabel.setFont(normalFont);
-        revenueLabel.setFont(revenueFont);
-
-        reportPanel.add(createSectionLabel("Hospital Metrics"));
-        reportPanel.add(patientsLabel);
-        reportPanel.add(doctorsLabel);
-        reportPanel.add(appointmentsLabel);
-        reportPanel.add(shiftsLabel);
-
-        reportPanel.add(createSectionLabel("Revenue Summary"));
-        reportPanel.add(billsLabel);
-        reportPanel.add(consultationLabel);
-        reportPanel.add(insuranceLabel);
-        reportPanel.add(revenueLabel);
-
-        panel.add(reportPanel, BorderLayout.CENTER);
+        JPanel reportPanel = new JPanel();
+        reportPanel.setLayout(new BoxLayout(reportPanel, BoxLayout.Y_AXIS));
+        addReportSection(reportPanel, "Hospital Summary", summaryModel);
+        addReportSection(reportPanel, "Doctor Ratings", ratingsModel);
+        addReportSection(reportPanel, "Department Statistics", departmentModel);
+        panel.add(new JScrollPane(reportPanel), BorderLayout.CENTER);
 
         JPanel bottomPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         JButton refreshButton = new JButton("Refresh Report");
@@ -414,21 +372,59 @@ public class ManagerDashboard extends BaseDashboard {
         Runnable refreshReport = () -> {
             HospitalReport report = reportService.generateReport();
 
-            patientsLabel.setText("Total Patients: " + report.getTotalPatients());
-            doctorsLabel.setText("Total Doctors: " + report.getTotalDoctors());
-            appointmentsLabel.setText("Total Appointments: " + report.getTotalAppointments());
-            shiftsLabel.setText("Total Doctor Shifts: " + report.getTotalDoctorShifts());
+            summaryModel.setRowCount(0);
+            summaryModel.addRow(new Object[]{"Total Patients", report.getTotalPatients()});
+            summaryModel.addRow(new Object[]{"Total Doctors", report.getTotalDoctors()});
+            summaryModel.addRow(new Object[]{"Total Appointments", report.getTotalAppointments()});
+            summaryModel.addRow(new Object[]{"Total Doctor Shifts", report.getTotalDoctorShifts()});
+            summaryModel.addRow(new Object[]{"Average Doctor Rating", String.format("%.1f / 5", report.getAverageDoctorRating())});
+            summaryModel.addRow(new Object[]{"Total Bills", report.getTotalBills()});
+            summaryModel.addRow(new Object[]{"Consultation Fees", money(report.getTotalConsultationFees())});
+            summaryModel.addRow(new Object[]{"Insurance Deduction", money(report.getTotalInsuranceDeduction())});
+            summaryModel.addRow(new Object[]{"Total Revenue", money(report.getTotalRevenue())});
 
-            billsLabel.setText("Total Bills: " + report.getTotalBills());
-            consultationLabel.setText(String.format("Consultation Fees: RM %.2f", report.getTotalConsultationFees()));
-            insuranceLabel.setText(String.format("Insurance Deduction: RM %.2f", report.getTotalInsuranceDeduction()));
-            revenueLabel.setText(String.format("Total Revenue: RM %.2f", report.getTotalRevenue()));
+            ratingsModel.setRowCount(0);
+            for (DoctorRating rating : reportService.getDoctorRatings()) {
+                ratingsModel.addRow(new Object[]{rating.getDoctorId(), rating.getDoctorName(),
+                        rating.getRatingCount(), String.format("%.1f", rating.getAverageRating())});
+            }
+
+            departmentModel.setRowCount(0);
+            for (DepartmentStatistic statistic : reportService.getDepartmentStatistics()) {
+                departmentModel.addRow(new Object[]{statistic.getDepartmentName(),
+                        statistic.getDoctorCount(), statistic.getAppointmentCount()});
+            }
         };
 
         refreshButton.addActionListener(e -> refreshReport.run());
         refreshReport.run();
 
         return panel;
+    }
+
+    /** A read-only table model with the given column headings. */
+    private DefaultTableModel createReportTableModel(String... columns) {
+        return new DefaultTableModel(columns, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+    }
+
+    /** Adds a heading and a table for one section of the report. */
+    private void addReportSection(JPanel reportPanel, String heading, DefaultTableModel model) {
+        JTable table = new JTable(model);
+        table.setPreferredScrollableViewportSize(new Dimension(600, 160));
+
+        reportPanel.add(createSectionLabel(heading));
+        reportPanel.add(Box.createVerticalStrut(5));
+        reportPanel.add(new JScrollPane(table));
+        reportPanel.add(Box.createVerticalStrut(15));
+    }
+
+    private String money(double amount) {
+        return String.format("RM %.2f", amount);
     }
 
     private JLabel createSectionLabel(String text) {

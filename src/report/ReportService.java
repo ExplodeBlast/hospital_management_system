@@ -1,10 +1,18 @@
 package report;
 
+import admin.model.Department;
+import admin.repository.DepartmentRepository;
+import appointment.model.Appointment;
+import appointment.repository.AppointmentRepository;
 import billing.model.Billing;
 import billing.repository.BillingRepository;
-import manager.model.DoctorShift;
 import manager.repository.DoctorShiftRepository;
+import patient.model.Feedback;
+import patient.repository.FeedbackRepository;
+import shared.model.User;
+import shared.repository.UserRepository;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -16,6 +24,10 @@ public class ReportService {
 
     private final BillingRepository billingRepository;
     private final DoctorShiftRepository doctorShiftRepository;
+    private final UserRepository userRepository = new UserRepository();
+    private final AppointmentRepository appointmentRepository = new AppointmentRepository();
+    private final FeedbackRepository feedbackRepository = new FeedbackRepository();
+    private final DepartmentRepository departmentRepository = new DepartmentRepository();
 
     public ReportService(
             BillingRepository billingRepository,
@@ -43,7 +55,6 @@ public class ReportService {
     public HospitalReport generateReport() {
 
         List<Billing> billings = billingRepository.getAll();
-        List<DoctorShift> shifts = doctorShiftRepository.findAll();
 
         int totalBills = billings.size();
 
@@ -57,32 +68,83 @@ public class ReportService {
             totalRevenue += billing.getFinalAmount();
         }
 
-        /*
-         * At the moment the existing repositories available to
-         * Member 4 do not provide patient/doctor/appointment
-         * repositories.
-         *
-         * Therefore these metrics are kept at zero rather than
-         * inventing data or duplicating another member's work.
-         *
-         * They can be connected later when Member 1 integrates
-         * the other modules.
-         */
-        int totalPatients = 0;
-        int totalDoctors = 0;
-        int totalAppointments = 0;
-
-        int totalDoctorShifts = shifts.size();
+        int totalPatients = userRepository.findByRole("PATIENT").size();
+        int totalDoctors = userRepository.findByRole("DOCTOR").size();
+        int totalAppointments = appointmentRepository.getAllAppointments().size();
+        int totalDoctorShifts = doctorShiftRepository.findAll().size();
 
         return new HospitalReport(
                 totalPatients,
                 totalDoctors,
                 totalAppointments,
                 totalDoctorShifts,
+                averageOf(feedbackRepository.getAllFeedback()),
                 totalBills,
                 totalConsultationFees,
                 totalInsuranceDeduction,
                 totalRevenue
         );
+    }
+
+    /**
+     * How each doctor has been rated, in the order doctors appear in users.txt.
+     * Doctors nobody has rated yet are included with a count of 0.
+     */
+    public List<DoctorRating> getDoctorRatings() {
+        List<DoctorRating> ratings = new ArrayList<>();
+
+        for (User doctor : userRepository.findByRole("DOCTOR")) {
+            List<Feedback> received = feedbackRepository.findByDoctorId(doctor.getUserID());
+            ratings.add(new DoctorRating(
+                    doctor.getUserID(),
+                    doctor.getFullName(),
+                    received.size(),
+                    averageOf(received)
+            ));
+        }
+
+        return ratings;
+    }
+
+    /**
+     * Doctors and appointments per department. An appointment belongs to a
+     * department when its doctor is assigned to that department.
+     */
+    public List<DepartmentStatistic> getDepartmentStatistics() {
+        List<DepartmentStatistic> statistics = new ArrayList<>();
+        List<Appointment> appointments = appointmentRepository.getAllAppointments();
+
+        for (Department department : departmentRepository.findAll()) {
+            List<String> doctorIds = department.getDoctorIds();
+
+            int appointmentCount = 0;
+            for (Appointment appointment : appointments) {
+                if (doctorIds.contains(appointment.getDoctorId())) {
+                    appointmentCount++;
+                }
+            }
+
+            statistics.add(new DepartmentStatistic(
+                    department.getName(),
+                    doctorIds.size(),
+                    appointmentCount
+            ));
+        }
+
+        return statistics;
+    }
+
+    /** Average rating of the given feedback, or 0.0 if there is none. */
+    private double averageOf(List<Feedback> feedback) {
+        if (feedback.isEmpty()) {
+            return 0.0;
+        }
+
+        int total = 0;
+        for (Feedback item : feedback) {
+            total += item.getRating();
+        }
+
+        return (double) total / feedback.size();
     }
 }
