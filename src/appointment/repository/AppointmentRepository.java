@@ -96,7 +96,8 @@ public class AppointmentRepository {
             if (appointment.getDoctorId().equals(doctorId) &&
                 appointment.getDate().equals(date) &&
                 appointment.getTime().equals(time) &&
-                (appointment.getStatus().equals("BOOKED") || appointment.getStatus().equals("COMPLETED"))) {
+                (appointment.getStatus().equals("BOOKED") || appointment.getStatus().equals("RESCHEDULED")
+                        || appointment.getStatus().equals("COMPLETED"))) {
                 return true;
             }
         }

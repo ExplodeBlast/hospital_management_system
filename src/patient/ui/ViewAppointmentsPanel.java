@@ -51,12 +51,16 @@ public class ViewAppointmentsPanel extends JPanel {
         
         JButton cancelButton = new JButton("Cancel Selected");
         cancelButton.addActionListener(e -> cancelSelectedAppointment());
+
+        JButton rescheduleButton = new JButton("Reschedule Selected");
+        rescheduleButton.addActionListener(e -> rescheduleSelectedAppointment());
         
         JButton backButton = new JButton("Back");
         backButton.addActionListener(e -> dashboard.goHome());
         
         buttonPanel.add(refreshButton);
         buttonPanel.add(cancelButton);
+        buttonPanel.add(rescheduleButton);
         buttonPanel.add(backButton);
         add(buttonPanel, BorderLayout.SOUTH);
     }
@@ -116,6 +120,43 @@ public class ViewAppointmentsPanel extends JPanel {
             } else {
                 JOptionPane.showMessageDialog(this, "Failed to cancel appointment.", "Error", JOptionPane.ERROR_MESSAGE);
             }
+        }
+    }
+
+    private void rescheduleSelectedAppointment() {
+        int selectedRow = appointmentTable.getSelectedRow();
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this, "Please select an appointment to reschedule.", "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        String appointmentId = (String) tableModel.getValueAt(selectedRow, 0);
+        String status = (String) tableModel.getValueAt(selectedRow, 4);
+
+        if (!status.equals("BOOKED") && !status.equals("RESCHEDULED")) {
+            JOptionPane.showMessageDialog(this, "Only booked appointments can be rescheduled.", "Info", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        String newDate = JOptionPane.showInputDialog(this, "New date (YYYY-MM-DD):", tableModel.getValueAt(selectedRow, 2));
+        if (newDate == null) return; // user pressed Cancel
+        if (!newDate.trim().matches("\\d{4}-\\d{2}-\\d{2}")) {
+            JOptionPane.showMessageDialog(this, "Invalid date format. Use YYYY-MM-DD", "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        String newTime = JOptionPane.showInputDialog(this, "New time (HH:MM):", tableModel.getValueAt(selectedRow, 3));
+        if (newTime == null) return;
+        if (!newTime.trim().matches("\\d{2}:\\d{2}")) {
+            JOptionPane.showMessageDialog(this, "Invalid time format. Use HH:MM", "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        if (appointmentService.rescheduleAppointment(appointmentId, newDate.trim(), newTime.trim())) {
+            JOptionPane.showMessageDialog(this, "Appointment rescheduled successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+            refreshTable();
+        } else {
+            JOptionPane.showMessageDialog(this, "The doctor is not available at that time. Please choose another slot.", "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 }

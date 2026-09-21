@@ -68,16 +68,21 @@ public class AppointmentService {
         Appointment appointment = appointmentRepository.findById(appointmentId);
         if (appointment == null) return false;
 
+        // Only a live appointment can be moved
+        String status = appointment.getStatus();
+        if (!status.equals("BOOKED") && !status.equals("RESCHEDULED")) {
+            return false;
+        }
+
         // Check for conflict at new time
         if (hasConflict(appointment.getDoctorId(), newDate, newTime)) {
             return false; // Doctor is already booked at new time
         }
 
-        appointment.setStatus("RESCHEDULED");
-        // Note: Date and time are immutable in this design, so we can't actually change them
-        // This is a limitation based on the current model design. In a real system,
-        // we would either allow date/time changes or create a new appointment.
-        return appointmentRepository.updateAppointment(appointment);
+        // Date and time have no setters, so save a copy with the new slot under the same ID
+        Appointment moved = new Appointment(appointment.getAppointmentId(), appointment.getPatientId(),
+                appointment.getDoctorId(), newDate, newTime, "RESCHEDULED");
+        return appointmentRepository.updateAppointment(moved);
     }
 
     /**
