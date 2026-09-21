@@ -13,6 +13,7 @@ import manager.model.DoctorShift;
 import manager.repository.DoctorShiftRepository;
 import manager.service.DoctorShiftService;
 
+import admin.ui.DepartmentManagement;
 import billing.repository.BillingRepository;
 import billing.service.BillingService;
 
@@ -50,6 +51,7 @@ public class ManagerDashboard extends BaseDashboard {
         this.reportService = new ReportService(billingRepository, shiftRepository);
 
         addHomePage("Home", buildHomePage());
+        addPage("Departments", new DepartmentManagement());
         addPage("Doctor Shifts", buildDoctorShiftPage());
         addPage("Revenue", buildRevenuePage());
         addPage("Reports", buildReportsPage());
@@ -81,24 +83,28 @@ public class ManagerDashboard extends BaseDashboard {
         title.setFont(new Font("Arial", Font.BOLD, 26));
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JPanel menuPanel = new JPanel(new GridLayout(3, 1, 10, 10));
-        menuPanel.setPreferredSize(new Dimension(220, 130));
-        menuPanel.setMaximumSize(new Dimension(220, 130));
+        JPanel menuPanel = new JPanel(new GridLayout(4, 1, 10, 10));
+        menuPanel.setPreferredSize(new Dimension(220, 175));
+        menuPanel.setMaximumSize(new Dimension(220, 175));
         menuPanel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
+        JButton departmentsButton = new JButton("Departments");
         JButton shiftsButton = new JButton("Doctor Shifts");
         JButton revenueButton = new JButton("Revenue");
         JButton reportsButton = new JButton("Reports");
 
         Font buttonFont = new Font("Arial", Font.PLAIN, 14);
+        departmentsButton.setFont(buttonFont);
         shiftsButton.setFont(buttonFont);
         revenueButton.setFont(buttonFont);
         reportsButton.setFont(buttonFont);
 
+        departmentsButton.addActionListener(e -> showPage("Departments"));
         shiftsButton.addActionListener(e -> showPage("Doctor Shifts"));
         revenueButton.addActionListener(e -> showPage("Revenue"));
         reportsButton.addActionListener(e -> showPage("Reports"));
 
+        menuPanel.add(departmentsButton);
         menuPanel.add(shiftsButton);
         menuPanel.add(revenueButton);
         menuPanel.add(reportsButton);
