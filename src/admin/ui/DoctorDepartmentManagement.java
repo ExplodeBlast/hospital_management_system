@@ -38,6 +38,9 @@ public class DoctorDepartmentManagement extends JPanel {
     private List<User> doctorChoices = new ArrayList<>(); // mirrors doctorComboBox items by index
     private List<Department> departmentChoices = new ArrayList<>(); // mirrors departmentComboBox items by index
 
+    private final JLabel doctorLabel = new JLabel("Doctor:");
+    private final JLabel departmentLabel = new JLabel("Department:");
+
     public DoctorDepartmentManagement() {
         setLayout(new BorderLayout());
 
@@ -86,9 +89,9 @@ public class DoctorDepartmentManagement extends JPanel {
     private JPanel formPanel() {
         JPanel formPanel = new JPanel();
         formPanel.setLayout(new BoxLayout(formPanel, BoxLayout.Y_AXIS));
-        formPanel.add(new JLabel("Doctor:"));
+        formPanel.add(doctorLabel);
         formPanel.add(doctorComboBox);
-        formPanel.add(new JLabel("Department:"));
+        formPanel.add(departmentLabel);
         formPanel.add(departmentComboBox);
         return formPanel;
     }
@@ -184,6 +187,8 @@ public class DoctorDepartmentManagement extends JPanel {
             }
         }
         final JPanel formPanel = formPanel();
+        formPanel.remove(doctorLabel); // doctor cannot be changed, only which department they're in
+        formPanel.remove(doctorComboBox); // doctor cannot be changed, only which department they're in
 
         while (true) {
             int result = JOptionPane.showConfirmDialog(this, formPanel, "Edit Department Assignment", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
