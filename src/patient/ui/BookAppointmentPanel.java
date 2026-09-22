@@ -16,7 +16,9 @@ import common.utils.FileManager;
 import common.constants.FileConstants;
 
 import java.awt.BorderLayout;
-import java.awt.GridLayout;
+import java.awt.FlowLayout;
+import javax.swing.Box;
+import shared.ui.Forms;
 
 /**
  * Panel for booking appointments with doctors.
@@ -39,39 +41,30 @@ public class BookAppointmentPanel extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
         
         JLabel titleLabel = new JLabel("Book an Appointment");
-        add(titleLabel, BorderLayout.NORTH);
         
-        JPanel formPanel = new JPanel(new GridLayout(4, 2, 10, 10));
-        
-        // Doctor selection
-        JLabel doctorLabel = new JLabel("Select Doctor:");
         doctorCombo = new JComboBox<>();
         loadDoctors();
-        formPanel.add(doctorLabel);
-        formPanel.add(doctorCombo);
-        
-        // Date input
-        JLabel dateLabel = new JLabel("Date (YYYY-MM-DD):");
         dateField = new JTextField();
-        formPanel.add(dateLabel);
-        formPanel.add(dateField);
-        
-        // Time input
-        JLabel timeLabel = new JLabel("Time (HH:MM):");
         timeField = new JTextField();
-        formPanel.add(timeLabel);
-        formPanel.add(timeField);
-        
-        // Book button
+
         JButton bookButton = new JButton("Book Appointment");
         bookButton.addActionListener(e -> bookAppointment());
-        formPanel.add(bookButton);
-        
         JButton backButton = new JButton("Back");
         backButton.addActionListener(e -> dashboard.goHome());
-        formPanel.add(backButton);
-        
-        add(formPanel, BorderLayout.CENTER);
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        buttons.add(bookButton);
+        buttons.add(Box.createHorizontalStrut(10));
+        buttons.add(backButton);
+
+        // NORTH keeps the form at its natural height instead of stretching it to fill the page
+        JPanel top = new JPanel(new BorderLayout(0, 10));
+        top.add(titleLabel, BorderLayout.NORTH);
+        top.add(Forms.stack(
+                Forms.row("Select Doctor:", doctorCombo),
+                Forms.row("Date (YYYY-MM-DD):", dateField),
+                Forms.row("Time (HH:MM):", timeField),
+                buttons), BorderLayout.CENTER);
+        add(top, BorderLayout.NORTH);
     }
 
     private void loadDoctors() {

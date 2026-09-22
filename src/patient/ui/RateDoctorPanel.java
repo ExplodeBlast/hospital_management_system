@@ -20,7 +20,9 @@ import common.utils.FileManager;
 import common.constants.FileConstants;
 
 import java.awt.BorderLayout;
-import java.awt.GridLayout;
+import java.awt.FlowLayout;
+import javax.swing.Box;
+import shared.ui.Forms;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -47,42 +49,33 @@ public class RateDoctorPanel extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
         
         JLabel titleLabel = new JLabel("Rate a Doctor");
-        add(titleLabel, BorderLayout.NORTH);
-        
-        JPanel formPanel = new JPanel(new GridLayout(4, 2, 10, 10));
         
         // Doctor selection - only show doctors the patient has seen
-        JLabel doctorLabel = new JLabel("Select Doctor:");
         doctorCombo = new JComboBox<>();
         loadDoctorsPatientHasSeen();
-        formPanel.add(doctorLabel);
-        formPanel.add(doctorCombo);
-        
-        // Rating spinner
-        JLabel ratingLabel = new JLabel("Rating (1-5):");
         ratingSpinner = new JSpinner(new SpinnerNumberModel(5, 1, 5, 1));
-        formPanel.add(ratingLabel);
-        formPanel.add(ratingSpinner);
-        
-        // Comment area
-        JLabel commentLabel = new JLabel("Comments:");
         commentArea = new JTextArea(5, 30);
         commentArea.setLineWrap(true);
         commentArea.setWrapStyleWord(true);
-        JScrollPane scrollPane = new JScrollPane(commentArea);
-        formPanel.add(commentLabel);
-        formPanel.add(scrollPane);
-        
-        // Buttons
+
         JButton submitButton = new JButton("Submit Feedback");
         submitButton.addActionListener(e -> submitFeedback());
-        formPanel.add(submitButton);
-        
         JButton backButton = new JButton("Back");
         backButton.addActionListener(e -> dashboard.goHome());
-        formPanel.add(backButton);
-        
-        add(formPanel, BorderLayout.CENTER);
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        buttons.add(submitButton);
+        buttons.add(Box.createHorizontalStrut(10));
+        buttons.add(backButton);
+
+        // NORTH keeps the form at its natural height instead of stretching it to fill the page
+        JPanel top = new JPanel(new BorderLayout(0, 10));
+        top.add(titleLabel, BorderLayout.NORTH);
+        top.add(Forms.stack(
+                Forms.row("Select Doctor:", doctorCombo),
+                Forms.row("Rating (1-5):", ratingSpinner),
+                Forms.row("Comments:", new JScrollPane(commentArea)),
+                buttons), BorderLayout.CENTER);
+        add(top, BorderLayout.NORTH);
     }
 
     private void loadDoctorsPatientHasSeen() {

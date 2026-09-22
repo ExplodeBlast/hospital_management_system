@@ -1,7 +1,7 @@
 package doctor.ui;
 
 import java.awt.BorderLayout;
-import java.awt.GridLayout;
+import shared.ui.Forms;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -61,21 +61,19 @@ public class DoctorConsultationPanel extends JPanel {
         date.setEditable(false);
         setLayout(new BorderLayout(10, 10));
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        JPanel fields = new JPanel(new GridLayout(12, 2, 8, 8));
-        addField(fields, "Patient ID", patient);
-        addField(fields, "Visit Date (YYYY-MM-DD)", date);
-        addField(fields, "Vital Signs", vitalSigns);
-        addField(fields, "Diagnosis", diagnosis);
-        fields.add(new JLabel("Consultation Notes"));
-        fields.add(new JScrollPane(notes));
-        addField(fields, "Lab Request (optional)", labRequest);
-        addField(fields, "Imaging/X-ray Request (optional)", imagingRequest);
-        addField(fields, "Medicine (optional)", medicine);
-        addField(fields, "Dosage", dosage);
-        addField(fields, "Duration", duration);
-        addField(fields, "Prescription Instructions", prescriptionNotes);
-        fields.add(new JLabel("Patient Insurance"));
-        fields.add(insurance);
+        JPanel fields = Forms.stack(
+                Forms.row("Patient ID", patient),
+                Forms.row("Visit Date (YYYY-MM-DD)", date),
+                Forms.row("Vital Signs", vitalSigns),
+                Forms.row("Diagnosis", diagnosis),
+                Forms.row("Consultation Notes", new JScrollPane(notes)),
+                Forms.row("Lab Request (optional)", labRequest),
+                Forms.row("Imaging/X-ray Request (optional)", imagingRequest),
+                Forms.row("Medicine (optional)", medicine),
+                Forms.row("Dosage", dosage),
+                Forms.row("Duration", duration),
+                Forms.row("Prescription Instructions", prescriptionNotes),
+                Forms.row("Patient Insurance", insurance));
         add(new JScrollPane(fields), BorderLayout.CENTER);
         JButton save = new JButton("Save Consultation");
         save.addActionListener(e -> saveConsultation());
@@ -90,11 +88,6 @@ public class DoctorConsultationPanel extends JPanel {
         this.appointment = appointment;
         patient.setText(appointment.getPatientId());
         date.setText(appointment.getDate());
-    }
-
-    private void addField(JPanel panel, String label, JTextField field) {
-        panel.add(new JLabel(label));
-        panel.add(field);
     }
 
     private void saveConsultation() {
