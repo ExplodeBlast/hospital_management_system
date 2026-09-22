@@ -1,0 +1,152 @@
+@startuml class-layers
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #F8F9FB
+  BorderColor #333
+}
+skinparam packageStyle rectangle
+set separator none
+skinparam nodesep 30
+skinparam ranksep 50
+hide empty fields
+hide empty methods
+
+package "javax.swing" {
+  class JFrame
+  class JPanel
+}
+
+package "shared.ui" {
+  abstract class BaseDashboard {
+    # user : User
+    - cards : CardLayout
+    - pages : JPanel
+    - homePageName : String
+    # addPage(name : String, page : JPanel)
+    # addHomePage(name : String, page : JPanel)
+    # showPage(name : String)
+    + refreshHeader()
+    - onNotification()
+    - onProfile()
+    - onLogout()
+  }
+  class CrudTablePanel {
+    - model : DefaultTableModel
+    - table : JTable
+    - rowLoader : Supplier<List<Object[]>>
+    + CrudTablePanel(columns, rowLoader, onAdd, onEdit, onDelete)
+    + refresh()
+  }
+}
+
+package "admin.ui" {
+  class AdminDashboard
+  class FacilityManagement {
+    - type : FacilityType
+    - crudTablePanel : CrudTablePanel
+    - facilityRepository : FacilityRepository
+    - loadRows() : List<Object[]>
+    - addFacilityPanel()
+    - editFacility(facilityId : String)
+    - deleteFacilities(facilityIds : String[])
+  }
+}
+package "manager.ui" {
+  class ManagerDashboard
+}
+package "doctor.ui" {
+  class DoctorDashboard
+  class DoctorConsultationPanel
+}
+package "patient.ui" {
+  class PatientDashboard
+  class BookAppointmentPanel
+}
+
+package "appointment" {
+  class AppointmentService {
+    + bookAppointment(patientId, doctorId, date, time) : Appointment
+    + rescheduleAppointment(id, newDate, newTime) : boolean
+    + cancelAppointment(id) : boolean
+    + hasConflict(doctorId, date, time) : boolean
+    + getPatientAppointments(patientId) : List<Appointment>
+  }
+  class AppointmentRepository {
+    + findByPatientId(patientId) : List<Appointment>
+    + findByDoctorId(doctorId) : List<Appointment>
+    + hasConflict(doctorId, date, time) : boolean
+    + addAppointment(a : Appointment) : boolean
+    + updateAppointment(a : Appointment) : boolean
+  }
+  class Appointment
+}
+
+package "billing" {
+  class BillingService {
+    + createBill(patientId, doctorId, insuranceId) : Billing
+    + deleteBill(billId)
+    + getInsuranceOptions() : List<Insurance>
+  }
+  class BillingRepository {
+    + getAll() : List<Billing>
+    + add(b : Billing)
+    + update(b : Billing)
+    + delete(billId)
+  }
+}
+
+package "common" {
+  class FileManager {
+    + {static} readLines(path) : List<String>
+    + {static} addLine(path, line) : boolean
+    + {static} editLine(path, old, new) : boolean
+    + {static} deleteLine(path, line) : boolean
+    + {static} joinLine(values...) : String
+  }
+  class SessionManager {
+    - {static} currentUser : User
+    + {static} setCurrentUser(u : User)
+    + {static} getCurrentUser() : User
+    + {static} logout()
+  }
+}
+package "shared.validation" {
+  interface ColumnValidator {
+    + isValid(value : String) : boolean
+  }
+  enum ColumnType {
+    TEXT
+    PHONE
+    NUMBER
+    EMAIL
+    DATE
+    BOOLEAN
+    TIMESTAMP
+  }
+}
+
+JFrame <|-- BaseDashboard
+JPanel <|-- CrudTablePanel
+JPanel <|-- FacilityManagement
+JPanel <|-- DoctorConsultationPanel
+JPanel <|-- BookAppointmentPanel
+BaseDashboard <|-- AdminDashboard
+BaseDashboard <|-- ManagerDashboard
+BaseDashboard <|-- DoctorDashboard
+BaseDashboard <|-- PatientDashboard
+ColumnValidator <|.. ColumnType
+
+AdminDashboard *-- FacilityManagement
+FacilityManagement *-- CrudTablePanel
+PatientDashboard *-- BookAppointmentPanel
+DoctorDashboard *-- DoctorConsultationPanel
+BookAppointmentPanel --> AppointmentService
+DoctorConsultationPanel --> BillingService
+AppointmentService --> AppointmentRepository
+AppointmentRepository ..> Appointment : creates
+AppointmentRepository ..> FileManager
+BillingService --> BillingRepository
+BillingRepository ..> FileManager
+BaseDashboard ..> SessionManager
+Appointment ..> ColumnValidator : validated by
+@enduml
