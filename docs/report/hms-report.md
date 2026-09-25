@@ -39,10 +39,10 @@ Table: Roles supported by the system
 
 | Role | What the role can do in HMS |
 |---|---|
-| Administrative Staff | Create, view, edit and delete user accounts; manage departments and assign doctors to them; manage wards, consultation rooms, labs and X-ray rooms; set each doctor's consultation rate; manage the insurance networks the hospital accepts. |
-| Medical Manager | Edit own profile; view and edit departments; build the doctor shift roster; view the revenue report and the hospital report (patient and doctor counts, doctor ratings, department statistics). |
-| Doctor | Edit own profile; view own appointments; record vital signs, diagnosis and consultation notes; issue a digital prescription; request lab, X-ray or imaging tests; the consultation automatically produces a bill. |
-| Patient | Register an account; edit own profile; browse doctors; book, reschedule and cancel appointments; view medical history and prescriptions; rate a doctor and leave a comment. |
+| Administrative Staff | Create, view, edit and delete user accounts; manage departments and assign doctors to them; assign doctors to Medical Managers; manage wards, consultation rooms, labs and X-ray rooms; set each doctor's consultation rate; manage the insurance networks the hospital accepts. |
+| Medical Manager | Edit own profile; add, edit and delete departments; build the dated shift roster for the doctors assigned to them; view the revenue report (totals and every bill) and the hospital report (patient and doctor counts, doctor ratings, department statistics). |
+| Doctor | Edit own profile; view own appointments; record vital signs (blood pressure, temperature, heart rate), diagnosis and consultation notes; issue a digital prescription with one or more medicines; request lab, X-ray or imaging tests; view own consultation history; the consultation automatically produces a bill. |
+| Patient | Register an account; edit own profile; browse doctors; book, reschedule and cancel appointments; view medical history, prescriptions and bills; rate a doctor seen in a completed appointment and leave a comment. |
 
 ## Objectives
 
@@ -107,18 +107,20 @@ Table: Data files and their columns
 |---|---|
 | `users.txt` | userID, username, password (SHA-256 salted hash), fullName, gender, phone, email, role |
 | `appointments.txt` | appointmentId, patientId, doctorId, date, time, status (BOOKED, RESCHEDULED, COMPLETED, CANCELLED) |
-| `medical_records.txt` | recordId, patientId, doctorId, visitDate, vitalSigns, diagnosis, consultNotes, prescription, labRequests, imagingRequests |
+| `medical_records.txt` | recordId, patientId, doctorId, visitDate, vitalSigns, diagnosis, consultNotes, prescription (prescription IDs, `;` separated), labRequests, imagingRequests (`X-Ray:` and `Imaging:` parts) |
 | `prescriptions.txt` | prescriptionId, recordId, medicine, dosage, duration, notes |
-| `billing.txt` | billId, patientId, consultFee, insuranceDeduction, finalAmount |
+| `billing.txt` | billId, patientId, consultFee, insuranceDeduction, finalAmount, doctorId |
 | `feedback.txt` | patientId, doctorId, rating (1 to 5), comment |
-| `departments.txt` | departmentId, name, description, doctorIds (comma separated) |
+| `departments.txt` | departmentId, name, description, doctorIds (`;` separated) |
 | `wards.txt` | wardId, name, capacity, occupancy |
 | `facilities.txt` | facilityId, type (CONSULTATION_ROOM, LAB, XRAY_ROOM), name, status |
 | `consultation_rates.txt` | doctorId, amount |
 | `insurance.txt` | insuranceId, name, coverage |
-| `doctor_shifts.txt` | shiftId, doctorId, day, startTime, endTime |
+| `doctor_shifts.txt` | shiftId, doctorId, day (a date, YYYY-MM-DD), startTime, endTime |
 | `notifications.txt` | notificationId, recipientUserId, type, message, timestamp, read |
 | `activity_log.txt` | timestamp, userId, username, role, action |
+| `doctor_managers.txt` | doctorId, managerId |
+| `id_counters.txt` | filePath, prefix, last number issued |
 
 Passwords are never stored in plain text. `EncryptionService.hash()` prepends a salt to the password and hashes the result with SHA-256, and `AuthenticationService` compares hashes at login. Screenshots of every data file are given in Appendix A.
 
@@ -142,7 +144,7 @@ Every dashboard shares the same header: the welcome line, the user's role, a Bac
 
 ## Administrative Staff Module
 
-The management screens are cropped below the last table row in the figures that follow; the application itself fills the rest of the window with the empty table. The Administrative Staff home page is a menu of the nine management screens. Every management screen is the same `CrudTablePanel`: a table of the current rows with Add, Edit and Delete buttons above it. Add and Edit open a small form; Delete asks for confirmation and removes every selected row.
+The management screens are cropped below the last table row in the figures that follow; the application itself fills the rest of the window with the empty table. The Administrative Staff home page is a menu of the ten management screens. Every management screen is the same `CrudTablePanel`: a table of the current rows with Add, Edit and Delete buttons above it. Add and Edit open a small form; Delete asks for confirmation and removes every selected row.
 
 ![Administrative Staff home page](images/admin-dashboard.png "80%")
 
@@ -155,6 +157,8 @@ Department Management and Assign Doctors are two views of the same `departments.
 ![Department Management screen](images/admin-department-management.png "80%")
 
 ![Assign Doctors screen](images/admin-assign-doctors.png "80%")
+
+![Doctor Managers screen](images/admin-doctor-managers.png "80%")
 
 ![Ward Management screen](images/admin-ward-management.png "80%")
 
@@ -192,7 +196,7 @@ Revenue sums every bill in `billing.txt` into total consultation fees, total ins
 
 ## Doctor Module
 
-The doctor's home page is a three-button workspace: My Appointments, Start Consultation and Medical History. My Appointments lists the doctor's own appointments with their status; selecting one and pressing Start Consultation opens the consultation form with the patient ID and visit date already filled.
+The doctor's home page is a three-button workspace: My Appointments, New Consultation and Medical History. My Appointments lists the doctor's own appointments with their status; selecting one and pressing Start Consultation opens the consultation form with the patient ID and visit date already filled.
 
 ![Doctor home page](images/doctor-home.png "80%")
 
@@ -208,7 +212,7 @@ Medical History lists every record the doctor has written, with the prescription
 
 ## Patient Module
 
-The patient's home page links to six screens. View Doctors lists every doctor with their contact details, average rating and number of ratings, so the patient can choose who to book.
+The patient's home page links to seven screens. View Doctors lists every doctor with their contact details, average rating and number of ratings, so the patient can choose who to book.
 
 ![Patient home page](images/patient-home.png "80%")
 
@@ -231,6 +235,8 @@ Medical History and My Prescriptions are read-only tables of the records and pre
 Rate Doctor lets the patient give a doctor a rating from 1 to 5 and a comment. The rating feeds the average shown on View Doctors and on the manager's report.
 
 ![Rate Doctor screen](images/patient-rate-doctor.png "80%")
+
+![My Bills screen](images/patient-my-bills.png "80%")
 
 # Object-Oriented Concepts
 
@@ -330,18 +336,26 @@ public interface ColumnValidator {
 Polymorphism is used in three forms. Method overriding: after login the code holds a `User` reference and calls `user.getDashboardTitle()`; which string comes back depends on the run-time class. `User.fromLine()` returns `User`, so `UserRepository`, `SessionManager` and `BaseDashboard` all work with any role without a chain of `if (role.equals(...))` checks.
 
 ```java
-public static User fromLine(String line) {
+public static User fromLine (String line) {
     String[] f = FileManager.splitLine(line, COLUMNS.length);
     if (f == null) return null;
-    switch (f[7]) {
+
+    return create(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
+}
+
+public static User create(String userID, String username, String password,
+                          String fullName, String gender, String phone,
+                          String email, String role) {
+    if (role == null) return null;
+    switch (role) {
         case "DOCTOR":
-            return new Doctor(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
+            return new Doctor(userID, username, password, fullName, gender, phone, email, role);
         case "PATIENT":
-            return new Patient(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
+            return new Patient(userID, username, password, fullName, gender, phone, email, role);
         case "ADMIN":
-            return new AdminStaff(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
+            return new AdminStaff(userID, username, password, fullName, gender, phone, email, role);
         case "MANAGER":
-            return new MedicalManager(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
+            return new MedicalManager(userID, username, password, fullName, gender, phone, email, role);
         default:
             return null;
     }
@@ -357,6 +371,9 @@ public enum ColumnType implements ColumnValidator {
     },
     PHONE {
         public boolean isValid(String phone) { return Validator.isValidPhone(phone); }
+    },
+    NUMBER {
+        public boolean isValid(String number) { return Validator.isValidNumber(number); }
     },
     EMAIL {
         public boolean isValid(String email) { return Validator.isValidEmail(email); }
@@ -386,7 +403,7 @@ public enum FacilityType {
 }
 ```
 
-Composition is used in preference to inheritance where the relationship is "has a" rather than "is a", the "favour object composition over class inheritance" guideline of Gamma et al. (1994). `FacilityManagement` is a `JPanel` that contains a `CrudTablePanel` and a `FacilityRepository`; it does not extend either. `CrudTablePanel` in turn takes its behaviour through constructor parameters, a `Supplier` that loads rows and three callbacks for add, edit and delete, so the same panel drives nine different admin screens:
+Composition is used in preference to inheritance where the relationship is "has a" rather than "is a", the "favour object composition over class inheritance" guideline of Gamma et al. (1994). `FacilityManagement` is a `JPanel` that contains a `CrudTablePanel` and a `FacilityService`; it does not extend either. `CrudTablePanel` in turn takes its behaviour through constructor parameters, a `Supplier` that loads rows and three callbacks for add, edit and delete, so the same panel drives ten different admin screens:
 
 ```java
 crudTablePanel = new CrudTablePanel(
@@ -405,6 +422,16 @@ Services throw exceptions with a message meant for the user, and the UI layer ca
 ```java
 public Billing createBill(String patientId, String doctorId,
                           String insuranceId) {
+    User doctor = SessionManager.requireRole("DOCTOR");
+    if (!doctor.getUserID().equals(doctorId)) {
+        throw new SecurityException(
+                "You can only bill for your own consultations.");
+    }
+    User patient = patientId == null ? null : userRepository.findById(patientId);
+    if (patient == null || !patient.getRole().equals("PATIENT")) {
+        throw new IllegalArgumentException(
+                "Patient " + patientId + " does not exist.");
+    }
     ConsultationRate rate = rateRepository.findByDoctorId(doctorId);
     if (rate == null) {
         throw new IllegalStateException("No consultation rate has been set "
@@ -422,7 +449,8 @@ public Billing createBill(String patientId, String doctorId,
         deduction = Math.min(fee, insurance.getCoverage());
     }
     String billId = CreateNewID.newID(FileConstants.BILLING_FILE, "B");
-    Billing bill = new Billing(billId, patientId, fee, deduction, fee - deduction);
+    Billing bill = new Billing(billId, patientId, fee, deduction,
+                               fee - deduction, doctorId);
     repository.add(bill);
     return bill;
 }
@@ -445,8 +473,8 @@ Beyond Table 1.0 of the brief, the group added the following:
 - **Activity log.** Logins, registrations and profile changes are appended to `activity_log.txt` with a timestamp, user ID and role, giving an audit trail.
 - **Notification inbox.** Every user has a notification inbox with unread markers, backed by `NotificationService`, ready for any module to send a message to a user.
 - **Start-up self-check and migration.** Every data file is created if missing, migrated if it is in an older layout, and validated column by column before the login window opens; problems are listed with the file and line number.
-- **Reusable CRUD panel.** Nine admin screens share `CrudTablePanel`, so a new management screen only supplies its column names, a row loader and three callbacks.
-- **Automated tests and continuous integration.** 119 JUnit 5 tests cover the services and repositories and run on GitHub Actions on every push, which is how the group verified each branch before merging it.
+- **Reusable CRUD panel.** Ten admin screens share `CrudTablePanel`, so a new management screen only supplies its column names, a row loader and three callbacks.
+- **Automated tests and continuous integration.** 251 JUnit 5 tests cover the services and repositories and run on GitHub Actions on every push, which is how the group verified each branch before merging it.
 
 # Limitations and Conclusion
 
@@ -504,6 +532,10 @@ The following are the contents of every text file in `data/` after the demonstra
 ![data/notifications.txt](images/data-notifications.png "100%")
 
 ![data/activity_log.txt](images/data-activity_log.png "80%")
+
+![data/doctor_managers.txt](images/data-doctor_managers.png "35%")
+
+![data/id_counters.txt](images/data-id_counters.png "40%")
 
 # Appendix: AI Prompt Logs
 

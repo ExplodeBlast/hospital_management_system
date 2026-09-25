@@ -19,15 +19,18 @@ plantuml -tpng diagrams/use-case.puml diagrams/class-domain.puml diagrams/class-
 
 ## Screenshots
 
-`tools/Shots.java` seeds a demo `data/` folder, opens every screen and writes the PNGs in
+`tools/Shots.java` seeds a demo `data/` folder through the real services (as the right logged-in
+role; past appointments are written straight to the file), checks it with `DataFiles.selfCheck()`,
+renders every data file to `images/data-*.png`, then opens every screen and writes the PNGs in
 `images/`. Run it from an empty scratch folder so it does not touch the real `data/`:
 
 ```bash
-javac -d build/classes $(find src -name '*.java')
-mkdir -p /tmp/shots && cd /tmp/shots
-javac -cp "$REPO/build/classes" -d classes "$REPO/docs/report/tools/Shots.java"
-java  -cp "$REPO/build/classes:classes" Shots "$REPO/docs/report/images"
+javac -d /tmp/shots/app $(find src -name '*.java')
+mkdir -p /tmp/shots/run && cd /tmp/shots/run
+javac -cp /tmp/shots/app -d ../classes "$REPO/docs/report/tools/Shots.java"
+java  -cp /tmp/shots/app:../classes Shots "$REPO/docs/report/images"
 ```
 
-The ten management screens (`admin-*.png`, `manager-departments.png`) are then cropped to
-260 px high so the report does not show an empty table on each page.
+Dates are relative to the day it runs. Shots also crops the eleven management screens
+(`admin-*.png` except the dashboard, and `manager-departments.png`) to 260 px high (292 px for
+User Management, which has more rows) so the report does not show an empty table on each page.

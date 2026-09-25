@@ -24,19 +24,21 @@ rectangle "Hospital Management System" {
     usecase "Manage user\naccounts (CRUD)" as UC_Users
     usecase "Manage\ndepartments" as UC_Dept
     usecase "Assign doctors\nto departments" as UC_Assign
+    usecase "Assign doctors\nto managers" as UC_AssignMgr
     usecase "Manage wards" as UC_Ward
     usecase "Manage rooms,\nlabs, X-ray rooms" as UC_Fac
     usecase "Set consultation\nrates" as UC_Rate
     usecase "Manage insurance\nnetworks" as UC_Ins
     UC_Users -[hidden]down-> UC_Dept
     UC_Dept -[hidden]down-> UC_Assign
-    UC_Assign -[hidden]down-> UC_Ward
+    UC_Assign -[hidden]down-> UC_AssignMgr
+    UC_AssignMgr -[hidden]down-> UC_Ward
     UC_Ward -[hidden]down-> UC_Fac
     UC_Fac -[hidden]down-> UC_Rate
     UC_Rate -[hidden]down-> UC_Ins
   }
   package "Management" {
-    usecase "Manage doctor\nshift rosters" as UC_Shift
+    usecase "Manage shift roster\nof own doctors" as UC_Shift
     usecase "View revenue\nreport" as UC_Rev
     usecase "View hospital\nreports" as UC_Rep
     UC_Shift -[hidden]down-> UC_Rev
@@ -55,12 +57,14 @@ rectangle "Hospital Management System" {
     usecase "Issue digital\nprescription" as UC_Rx
     usecase "Generate bill with\ninsurance deduction" as UC_Bill
     usecase "Request lab /\nX-ray / imaging" as UC_Lab
+    usecase "View own\nconsultation history" as UC_DocHist
     UC_DocAppt -[hidden]down-> UC_Consult
-    UC_Consult ..> UC_Rx : <<include>>
     UC_Consult ..> UC_Bill : <<include>>
+    UC_Rx ..> UC_Consult : <<extend>>
     UC_Lab ..> UC_Consult : <<extend>>
     UC_Rx -[hidden]down-> UC_Bill
     UC_Bill -[hidden]down-> UC_Lab
+    UC_Lab -[hidden]down-> UC_DocHist
   }
   package "Patient Services" {
     usecase "Register as\npatient" as UC_Register
@@ -69,13 +73,15 @@ rectangle "Hospital Management System" {
     usecase "Reschedule /\ncancel appointment" as UC_Resched
     usecase "View medical\nhistory" as UC_Hist
     usecase "View\nprescriptions" as UC_ViewRx
+    usecase "View bills" as UC_Bills
     usecase "Rate and comment\non doctor" as UC_Rate2
     UC_Register -[hidden]down-> UC_Browse
     UC_Browse -[hidden]down-> UC_Book
     UC_Book -[hidden]down-> UC_Resched
     UC_Resched -[hidden]down-> UC_Hist
     UC_Hist -[hidden]down-> UC_ViewRx
-    UC_ViewRx -[hidden]down-> UC_Rate2
+    UC_ViewRx -[hidden]down-> UC_Bills
+    UC_Bills -[hidden]down-> UC_Rate2
   }
 }
 
@@ -86,6 +92,7 @@ SysUser --> UC_Notif
 Admin --> UC_Users
 Admin --> UC_Dept
 Admin --> UC_Assign
+Admin --> UC_AssignMgr
 Admin --> UC_Ward
 Admin --> UC_Fac
 Admin --> UC_Rate
@@ -99,6 +106,7 @@ Manager --> UC_Rep
 Doctor --> UC_DocAppt
 Doctor --> UC_Consult
 Doctor --> UC_Lab
+Doctor --> UC_DocHist
 
 Patient --> UC_Register
 Patient --> UC_Browse
@@ -106,5 +114,6 @@ Patient --> UC_Book
 Patient --> UC_Resched
 Patient --> UC_Hist
 Patient --> UC_ViewRx
+Patient --> UC_Bills
 Patient --> UC_Rate2
 @enduml

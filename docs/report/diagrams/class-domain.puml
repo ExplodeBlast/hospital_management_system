@@ -22,6 +22,7 @@ abstract class User {
   + setPhone(phone : String)
   + toLine() : String
   + {static} fromLine(line : String) : User
+  + {static} create(userID, ..., role : String) : User
   + {abstract} getDashboardTitle() : String
 }
 class AdminStaff {
@@ -58,8 +59,11 @@ class MedicalRecord {
   - vitalSigns : String
   - diagnosis : String
   - consultNotes : String
+  - prescription : String
   - labRequests : String
   - imagingRequests : String
+  + getXRayRequest() : String
+  + getOtherImagingRequest() : String
 }
 class Prescription {
   - prescriptionId : String
@@ -75,6 +79,7 @@ class Billing {
   - consultFee : double
   - insuranceDeduction : double
   - finalAmount : double
+  - doctorId : String
 }
 class Feedback {
   - patientId : String
@@ -118,10 +123,14 @@ class ConsultationRate {
   - doctorId : String
   - amount : double
 }
+class DoctorManagerAssignment {
+  - doctorId : String
+  - managerId : String
+}
 class DoctorShift {
   - shiftId : String
   - doctorId : String
-  - day : String
+  - day : String {yyyy-MM-dd}
   - startTime : String
   - endTime : String
 }
@@ -140,6 +149,7 @@ Doctor "1" -- "0..*" MedicalRecord : writes >
 Patient "1" -- "0..*" MedicalRecord : has >
 MedicalRecord "1" -- "0..*" Prescription : includes >
 Patient "1" -- "0..*" Billing : pays >
+Doctor "1" -- "0..*" Billing : bills >
 Billing ..> Insurance : deducts by
 Billing ..> ConsultationRate : fee from
 Patient "1" -- "0..*" Feedback : gives >
@@ -147,6 +157,8 @@ Feedback "0..*" -- "1" Doctor : rates >
 Department "1" o-- "0..*" Doctor : assigned
 Doctor "1" -- "0..*" DoctorShift : rostered
 Doctor "1" -- "0..1" ConsultationRate : charges
+MedicalManager "0..1" -- "0..*" Doctor : manages >
+(MedicalManager, Doctor) .. DoctorManagerAssignment
 Facility --> FacilityType
 Ward -[hidden]right- Facility
 Notification -[hidden]down- Ward
