@@ -4,9 +4,12 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import common.constants.FileConstants;
+import common.session.SessionManager;
 import notification.model.Notification;
 import notification.repository.NotificationRepository;
+import shared.model.User;
 import shared.service.CreateNewID;
+import shared.validation.Validator;
 
 /**
  * Sends notifications to users and reads their inbox.
@@ -23,6 +26,11 @@ public class NotificationService {
      * @return The notification that was saved.
      */
     public Notification send (String recipientUserId, String type, String message) {
+        SessionManager.requireRole(User.ROLES);
+        if (Validator.isEmpty(recipientUserId) || Validator.isEmpty(type) || Validator.isEmpty(message)) {
+            throw new IllegalArgumentException("Recipient, type and message are required.");
+        }
+
         String id = CreateNewID.newID(FileConstants.NOTIFICATIONS_FILE, "N");
         String timestamp = LocalDateTime.now().toString();
 
@@ -37,6 +45,7 @@ public class NotificationService {
      * @return That user's notifications, empty if they have none.
      */
     public List<Notification> getInbox(String userId) {
+        requireOwner(userId);
         return notificationRepository.findByRecipient(userId);
     }
 
@@ -46,6 +55,14 @@ public class NotificationService {
      * @return true if the change was saved.
      */
     public boolean markAsRead(Notification notification) {
+        requireOwner(notification.getRecipientUserId());
         return notificationRepository.markAsRead(notification);
+    }
+
+    private void requireOwner(String userId) {
+        User user = SessionManager.requireRole(User.ROLES);
+        if (!user.getUserID().equals(userId)) {
+            throw new SecurityException("You can only read your own notifications.");
+        }
     }
 }

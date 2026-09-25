@@ -2,6 +2,7 @@ package notification.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -10,11 +11,14 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import notification.model.Notification;
 import common.constants.FileConstants;
+import common.session.SessionManager;
+import shared.model.User;
 
 /**
  * Functional tests: drive the real NotificationService the way the
@@ -31,8 +35,19 @@ class NotificationServiceFunctionalTest {
         Files.deleteIfExists(NOTIFICATIONS_FILE);
     }
 
+    @AfterEach
+    void logOut() {
+        SessionManager.logout();
+    }
+
+    private static void logIn(String userId) {
+        SessionManager.setCurrentUser(User.create(userId, "user" + userId, "x", "Test User", "M",
+                "0123456789", userId.toLowerCase() + "@mail.com", "PATIENT"));
+    }
+
     @Test
     void sentNotificationAppearsUnreadInRecipientInbox() {
+        logIn("U001");
         NotificationService notificationService = new NotificationService();
 
         notificationService.send("U001", "APPOINTMENT", "Your appointment is confirmed for 10:00 AM.");
@@ -46,6 +61,7 @@ class NotificationServiceFunctionalTest {
 
     @Test
     void markingANotificationAsReadIsReflectedNextTimeInboxIsOpened() {
+        logIn("U002");
         NotificationService notificationService = new NotificationService();
         notificationService.send("U002", "SYSTEM", "Password changed successfully.");
 
@@ -59,6 +75,7 @@ class NotificationServiceFunctionalTest {
 
     @Test
     void inboxOnlyShowsNotificationsForThatRecipient() {
+        logIn("U003");
         NotificationService notificationService = new NotificationService();
         notificationService.send("U003", "SYSTEM", "Message for user three.");
         notificationService.send("U004", "SYSTEM", "Message for user four.");
@@ -70,5 +87,37 @@ class NotificationServiceFunctionalTest {
                 .filter(n -> n.getRecipientUserId().equals("U004"))
                 .findAny();
         assertTrue(leaked.isEmpty(), "A user must never see another user's notifications");
+    }
+
+    @Test
+    void blankNotificationsAreRefused() throws IOException {
+        logIn("U001");
+        NotificationService notificationService = new NotificationService();
+
+        assertThrows(IllegalArgumentException.class, () -> notificationService.send("U003", "", ""));
+        assertThrows(IllegalArgumentException.class, () -> notificationService.send("U003", "  ", "   "));
+        assertThrows(IllegalArgumentException.class, () -> notificationService.send(" ", "SYSTEM", "Hello"));
+        assertFalse(Files.exists(NOTIFICATIONS_FILE) && !Files.readAllLines(NOTIFICATIONS_FILE).isEmpty());
+    }
+
+    @Test
+    void sendingNeedsSomeoneLoggedIn() {
+        NotificationService notificationService = new NotificationService();
+
+        assertThrows(SecurityException.class, () -> notificationService.send("U003", "SYSTEM", "Hello"));
+    }
+
+    @Test
+    void aUserCannotReadOrMarkAnotherUsersNotifications() {
+        logIn("U003");
+        NotificationService notificationService = new NotificationService();
+        notificationService.send("U004", "SYSTEM", "Message for user four.");
+
+        assertThrows(SecurityException.class, () -> notificationService.getInbox("U004"));
+
+        logIn("U004");
+        Notification forFour = notificationService.getInbox("U004").get(0);
+        logIn("U003");
+        assertThrows(SecurityException.class, () -> notificationService.markAsRead(forFour));
     }
 }
