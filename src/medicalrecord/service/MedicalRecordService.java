@@ -3,9 +3,11 @@ package medicalrecord.service;
 import java.util.List;
 
 import common.constants.FileConstants;
+import common.session.SessionManager;
 import common.utils.FileManager;
 import medicalrecord.model.MedicalRecord;
 import medicalrecord.repository.MedicalRecordRepository;
+import shared.model.User;
 import shared.service.CreateNewID;
 import shared.validation.Validator;
 
@@ -38,6 +40,15 @@ public class MedicalRecordService {
 
     public List<MedicalRecord> getRecordsForDoctor(String doctorId) {
         return repository.findByDoctorId(required(doctorId, "Doctor ID"));
+    }
+
+    public List<MedicalRecord> getRecordsForPatient(String patientId) {
+        User current = SessionManager.requireRole("PATIENT", "MANAGER");
+        patientId = required(patientId, "Patient ID");
+        if ("PATIENT".equals(current.getRole()) && !patientId.equals(current.getUserID())) {
+            throw new SecurityException("Patients can only view their own medical records.");
+        }
+        return repository.findByPatientId(patientId);
     }
 
     public MedicalRecord findById(String recordId) {

@@ -34,6 +34,14 @@ public class MedicalRecordRepository {
         return result;
     }
 
+    public List<MedicalRecord> findByPatientId(String patientId) {
+        List<MedicalRecord> result = new ArrayList<>();
+        for (MedicalRecord record : findAll()) {
+            if (record.getPatientId().equals(patientId)) result.add(record);
+        }
+        return result;
+    }
+
     public MedicalRecord findById(String recordId) {
         for (MedicalRecord record : findAll()) {
             if (record.getRecordId().equals(recordId)) return record;
