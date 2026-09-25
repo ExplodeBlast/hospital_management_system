@@ -48,7 +48,7 @@ public class LoginFrame extends JFrame {
         gbc.gridwidth = 1;
         gbc.gridy = 1;
         gbc.gridx = 0;
-        panel.add(new JLabel("User ID:"), gbc);
+        panel.add(new JLabel("User ID or Username:"), gbc);
         gbc.gridx = 1;
         panel.add(userIdField, gbc);
 
@@ -80,25 +80,40 @@ public class LoginFrame extends JFrame {
         String userId = userIdField.getText().trim();
         char[] password = passwordField.getPassword();
 
-        User user = authService.login(userId, password);
+        User user;
+        try {
+            user = authService.login(userId, password);
+        } catch (RuntimeException e) {
+            JOptionPane.showMessageDialog(this, "Could not read the user list. Please try again.\n" + e.getMessage(),
+                                        "Login Failed", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
 
         if (user == null) {
-            JOptionPane.showMessageDialog(this, "Invalid user ID or password.", "Login Failed", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Invalid user ID, username or password.", "Login Failed", JOptionPane.ERROR_MESSAGE);
             passwordField.setText("");
             return;
         }
 
         SessionManager.setCurrentUser(user);
-        AuditService auditService = new AuditService();
-        auditService.logActivity(user, "User logged in.");
 
-        if (!DashboardRouter.open(user)) {
+        boolean opened;
+        try {
+            opened = DashboardRouter.open(user);
+        } catch (RuntimeException e) {
+            JOptionPane.showMessageDialog(this, "Your dashboard could not be opened because some data could not be loaded.\n"
+                                        + e.getMessage(), "Login Failed", JOptionPane.ERROR_MESSAGE);
+            SessionManager.logout();
+            return;
+        }
+        if (!opened) {
             JOptionPane.showMessageDialog(this, "Unknown role: " + user.getRole(),
                                         "Login Failed", JOptionPane.ERROR_MESSAGE);
             SessionManager.logout();
             return;
         }
-        dispose();        
+        new AuditService().logActivity(user, "User logged in.");
+        dispose();
     }
 
     private void onRegister() {

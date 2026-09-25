@@ -23,7 +23,7 @@ public class DepartmentStatistic {
         return doctorCount;
     }
 
-    /** Appointments booked with any doctor assigned to the department. */
+    /** Non-cancelled appointments with any doctor assigned to the department. */
     public int getAppointmentCount() {
         return appointmentCount;
     }

@@ -79,7 +79,7 @@ public class Appointment {
         ColumnType.TEXT,                                    // patientId
         ColumnType.TEXT,                                    // doctorId
         ColumnType.DATE,                                    // date
-        ColumnType.TEXT,                                    // time
+        ColumnType.TIME,                                    // time
         ColumnValidator.oneOf(Appointment.STATUSES)         // status
     };
 

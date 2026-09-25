@@ -3,6 +3,7 @@ package doctor.ui;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import javax.swing.JButton;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
 import shared.model.User;
@@ -30,7 +31,7 @@ public class DoctorDashboard extends BaseDashboard {
         historyPanel = new DoctorHistoryPanel(user);
 
         addHomePage(HOME, new DoctorHomePanel(
-                this::openAppointments, this::openAppointments, this::openHistory));
+                this::openAppointments, this::newConsultation, this::openHistory));
         addPage(APPOINTMENTS, appointmentsPanel);
         addPage(CONSULTATION, consultationPanel);
         addPage(HISTORY, historyPanel);
@@ -57,6 +58,13 @@ public class DoctorDashboard extends BaseDashboard {
     private void openAppointments() {
         appointmentsPanel.refreshAppointments();
         showPage(APPOINTMENTS);
+    }
+
+    private void newConsultation() {
+        openAppointments();
+        JOptionPane.showMessageDialog(this,
+                "Select a booked appointment for today or earlier, then press Start Consultation.",
+                "New Consultation", JOptionPane.INFORMATION_MESSAGE);
     }
 
     private void openHistory() {

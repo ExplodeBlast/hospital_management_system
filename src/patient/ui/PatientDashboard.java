@@ -27,6 +27,7 @@ public class PatientDashboard extends BaseDashboard {
         addPage("Rate Doctor", new RateDoctorPanel(this, patient));
         addPage("Medical History", new ViewMedicalHistoryPanel(this, patient));
         addPage("My Prescriptions", new ViewPrescriptionsPanel(this, patient));
+        addPage("My Bills", new ViewBillsPanel(this));
         
         showPage("Home");
     }
@@ -48,7 +49,7 @@ public class PatientDashboard extends BaseDashboard {
         );
         
         // Navigation buttons
-        JPanel buttonPanel = new JPanel(new GridLayout(3, 2, 10, 10));
+        JPanel buttonPanel = new JPanel(new GridLayout(4, 2, 10, 10));
         buttonPanel.setBorder(BorderFactory.createEmptyBorder(20, 0, 0, 0));
         
         JButton doctorsButton = new JButton("View Doctors");
@@ -57,6 +58,7 @@ public class PatientDashboard extends BaseDashboard {
         JButton rateButton = new JButton("Rate Doctor");
         JButton historyButton = new JButton("Medical History");
         JButton prescriptionsButton = new JButton("My Prescriptions");
+        JButton billsButton = new JButton("My Bills");
         
         doctorsButton.addActionListener(e -> showPage("View Doctors"));
         bookButton.addActionListener(e -> showPage("Book Appointment"));
@@ -64,6 +66,7 @@ public class PatientDashboard extends BaseDashboard {
         rateButton.addActionListener(e -> showPage("Rate Doctor"));
         historyButton.addActionListener(e -> showPage("Medical History"));
         prescriptionsButton.addActionListener(e -> showPage("My Prescriptions"));
+        billsButton.addActionListener(e -> showPage("My Bills"));
         
         buttonPanel.add(doctorsButton);
         buttonPanel.add(bookButton);
@@ -71,6 +74,7 @@ public class PatientDashboard extends BaseDashboard {
         buttonPanel.add(rateButton);
         buttonPanel.add(historyButton);
         buttonPanel.add(prescriptionsButton);
+        buttonPanel.add(billsButton);
         
         homePage.add(titleLabel, BorderLayout.NORTH);
         homePage.add(infoLabel, BorderLayout.CENTER);

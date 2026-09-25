@@ -134,15 +134,20 @@ public abstract class User {
         String[] f = FileManager.splitLine(line, COLUMNS.length);
         if (f == null) return null;
 
-        switch (f[7]) {
+        return create(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
+    }
+
+    public static User create(String userID, String username, String password, String fullName, String gender, String phone, String email, String role) {
+        if (role == null) return null;
+        switch (role) {
             case "DOCTOR":
-                return new Doctor(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
+                return new Doctor(userID, username, password, fullName, gender, phone, email, role);
             case "PATIENT":
-                return new Patient(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
+                return new Patient(userID, username, password, fullName, gender, phone, email, role);
             case "ADMIN":
-                return new AdminStaff(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
+                return new AdminStaff(userID, username, password, fullName, gender, phone, email, role);
             case "MANAGER":
-                return new MedicalManager(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
+                return new MedicalManager(userID, username, password, fullName, gender, phone, email, role);
             default:
                 return null;
         }

@@ -8,6 +8,9 @@ import common.utils.FileManager;
  * One consultation's clinical record, as stored in medical_records.txt.
  */
 public class MedicalRecord {
+    public static final String XRAY_LABEL = "X-Ray: ";
+    public static final String IMAGING_LABEL = "Imaging: ";
+
     private String recordId;
     private String patientId;
     private String doctorId;
@@ -115,6 +118,26 @@ public class MedicalRecord {
         this.imagingRequests = imagingRequests;
     }
 
+    public String getXRayRequest() {
+        if (imagingRequests == null || !imagingRequests.startsWith(XRAY_LABEL)) return "";
+        int end = imagingRequests.indexOf("; " + IMAGING_LABEL);
+        return end < 0 ? imagingRequests.substring(XRAY_LABEL.length())
+                : imagingRequests.substring(XRAY_LABEL.length(), end);
+    }
+
+    public String getOtherImagingRequest() {
+        if (imagingRequests == null) return "";
+        if (imagingRequests.startsWith(IMAGING_LABEL)) {
+            return imagingRequests.substring(IMAGING_LABEL.length());
+        }
+        int start = imagingRequests.indexOf("; " + IMAGING_LABEL);
+        if (start >= 0) {
+            return imagingRequests.substring(start + 2 + IMAGING_LABEL.length());
+        }
+        // older rows have no label, so they count as imaging
+        return imagingRequests.startsWith(XRAY_LABEL) ? "" : imagingRequests;
+    }
+
     private static final ColumnValidator[] COLUMNS = {
         ColumnType.TEXT,   // recordId
         ColumnType.TEXT,   // patientId
@@ -123,9 +146,9 @@ public class MedicalRecord {
         ColumnType.TEXT,   // vitalSigns
         ColumnType.TEXT,   // diagnosis
         ColumnType.TEXT,   // consultNotes
-        ColumnType.TEXT,   // prescription
-        ColumnType.TEXT,   // labRequests
-        ColumnType.TEXT    // imagingRequests
+        ColumnType.ANY,    // prescription
+        ColumnType.ANY,    // labRequests
+        ColumnType.ANY     // imagingRequests
     };
 
     public static ColumnValidator[] getColumns() {

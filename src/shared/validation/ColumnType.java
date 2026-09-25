@@ -26,6 +26,10 @@ public enum ColumnType implements ColumnValidator {
     DATE {
         public boolean isValid(String date) { return Validator.isValidDate(date);}
     },
+    /** A time such as 09:30. */
+    TIME {
+        public boolean isValid(String time) { return Validator.isValidTime(time);}
+    },
     /** "true" or "false". */
     BOOLEAN {
         public boolean isValid(String value) { return Validator.isValidBoolean(value);}

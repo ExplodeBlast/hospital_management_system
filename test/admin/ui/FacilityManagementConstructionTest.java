@@ -9,10 +9,12 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import admin.model.AdminStaff;
 import admin.model.Facility;
 import admin.model.FacilityType;
 import admin.repository.FacilityRepository;
 import common.constants.FileConstants;
+import common.session.SessionManager;
 
 class FacilityManagementConstructionTest {
 
@@ -21,6 +23,7 @@ class FacilityManagementConstructionTest {
         Path file = Path.of(FileConstants.FACILITIES_FILE);
         Files.createDirectories(file.getParent());
         Files.deleteIfExists(file);
+        SessionManager.setCurrentUser(new AdminStaff("U001", "admin", "x", "Admin", "M", "0123456789", "admin@example.com", "ADMIN"));
         FacilityRepository repository = new FacilityRepository();
         repository.addFacility(new Facility("CR001", FacilityType.CONSULTATION_ROOM, "Room 1A", "AVAILABLE"));
         repository.addFacility(new Facility("L001", FacilityType.LAB, "Blood Lab", "IN_USE"));

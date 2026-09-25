@@ -16,6 +16,8 @@ public class Validator {
 
     private static final String EMAIL_REGEX = "^[\\w.+-]+@[\\w-]+\\.[a-zA-Z]{2,}$";
     private static final String PHONE_REGEX = "^[0-9]{7,15}$";
+    private static final String TIME_REGEX = "^([01][0-9]|2[0-3]):[0-5][0-9]$";
+    public static final int MIN_PASSWORD_LENGTH = 6;
 
     /**
      * Checks that a value looks like an email address.
@@ -43,6 +45,10 @@ public class Validator {
      */
     public static boolean isValidPhone(String phone) {
         return phone != null && phone.matches(PHONE_REGEX);
+    }
+
+    public static boolean isValidPassword(String password) {
+        return password != null && password.length() >= MIN_PASSWORD_LENGTH;
     }
 
     /**
@@ -88,6 +94,11 @@ public class Validator {
         } catch (DateTimeParseException e) {
             return false;
         }
+    }
+
+    /** Checks that a value is a 24-hour time in HH:mm form, for example 09:30. */
+    public static boolean isValidTime(String time) {
+        return time != null && time.matches(TIME_REGEX);
     }
 
     /**

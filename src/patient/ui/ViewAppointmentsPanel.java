@@ -7,6 +7,7 @@ import javax.swing.JButton;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 
 import appointment.model.Appointment;
@@ -15,6 +16,8 @@ import patient.model.Patient;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.util.List;
 
 /**
@@ -27,6 +30,8 @@ public class ViewAppointmentsPanel extends JPanel {
     private final AppointmentService appointmentService = new AppointmentService();
     private JTable appointmentTable;
     private DefaultTableModel tableModel;
+    private JButton cancelButton;
+    private JButton rescheduleButton;
 
     public ViewAppointmentsPanel(PatientDashboard dashboard, Patient patient) {
         this.dashboard = dashboard;
@@ -49,10 +54,10 @@ public class ViewAppointmentsPanel extends JPanel {
         JButton refreshButton = new JButton("Refresh");
         refreshButton.addActionListener(e -> refreshTable());
         
-        JButton cancelButton = new JButton("Cancel Selected");
+        cancelButton = new JButton("Cancel Selected");
         cancelButton.addActionListener(e -> cancelSelectedAppointment());
 
-        JButton rescheduleButton = new JButton("Reschedule Selected");
+        rescheduleButton = new JButton("Reschedule Selected");
         rescheduleButton.addActionListener(e -> rescheduleSelectedAppointment());
         
         JButton backButton = new JButton("Back");
@@ -63,20 +68,33 @@ public class ViewAppointmentsPanel extends JPanel {
         buttonPanel.add(rescheduleButton);
         buttonPanel.add(backButton);
         add(buttonPanel, BorderLayout.SOUTH);
+
+        appointmentTable.getSelectionModel().addListSelectionListener(e -> updateButtons());
+        refreshTable();
+
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent e) {
+                refreshTable();
+            }
+        });
     }
 
     private JTable buildAppointmentTable() {
-        tableModel = new DefaultTableModel();
+        tableModel = new DefaultTableModel() {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
         tableModel.addColumn("Appointment ID");
         tableModel.addColumn("Doctor ID");
         tableModel.addColumn("Date");
         tableModel.addColumn("Time");
         tableModel.addColumn("Status");
-        
-        refreshTable();
-        
+
         JTable table = new JTable(tableModel);
-        table.setEnabled(true);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         return table;
     }
 
@@ -92,6 +110,18 @@ public class ViewAppointmentsPanel extends JPanel {
                 app.getStatus()
             });
         }
+        updateButtons();
+    }
+
+    private void updateButtons() {
+        int selectedRow = appointmentTable.getSelectedRow();
+        boolean active = false;
+        if (selectedRow != -1) {
+            String status = (String) tableModel.getValueAt(selectedRow, 4);
+            active = status.equals("BOOKED") || status.equals("RESCHEDULED");
+        }
+        cancelButton.setEnabled(active);
+        rescheduleButton.setEnabled(active);
     }
 
     private void cancelSelectedAppointment() {
@@ -102,24 +132,22 @@ public class ViewAppointmentsPanel extends JPanel {
         }
 
         String appointmentId = (String) tableModel.getValueAt(selectedRow, 0);
-        String status = (String) tableModel.getValueAt(selectedRow, 4);
-
-        if (status.equals("CANCELLED")) {
-            JOptionPane.showMessageDialog(this, "This appointment is already cancelled.", "Info", JOptionPane.INFORMATION_MESSAGE);
-            return;
-        }
 
         int confirm = JOptionPane.showConfirmDialog(this, 
             "Are you sure you want to cancel this appointment?", 
             "Confirm", JOptionPane.YES_NO_OPTION);
 
         if (confirm == JOptionPane.YES_OPTION) {
-            if (appointmentService.cancelAppointment(appointmentId)) {
-                JOptionPane.showMessageDialog(this, "Appointment cancelled successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
-                refreshTable();
-            } else {
-                JOptionPane.showMessageDialog(this, "Failed to cancel appointment.", "Error", JOptionPane.ERROR_MESSAGE);
+            try {
+                if (appointmentService.cancelAppointment(appointmentId)) {
+                    JOptionPane.showMessageDialog(this, "Appointment cancelled successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+                } else {
+                    JOptionPane.showMessageDialog(this, "Failed to cancel appointment.", "Error", JOptionPane.ERROR_MESSAGE);
+                }
+            } catch (IllegalArgumentException | SecurityException ex) {
+                JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
             }
+            refreshTable();
         }
     }
 
@@ -131,32 +159,22 @@ public class ViewAppointmentsPanel extends JPanel {
         }
 
         String appointmentId = (String) tableModel.getValueAt(selectedRow, 0);
-        String status = (String) tableModel.getValueAt(selectedRow, 4);
-
-        if (!status.equals("BOOKED") && !status.equals("RESCHEDULED")) {
-            JOptionPane.showMessageDialog(this, "Only booked appointments can be rescheduled.", "Info", JOptionPane.INFORMATION_MESSAGE);
-            return;
-        }
 
         String newDate = JOptionPane.showInputDialog(this, "New date (YYYY-MM-DD):", tableModel.getValueAt(selectedRow, 2));
         if (newDate == null) return; // user pressed Cancel
-        if (!newDate.trim().matches("\\d{4}-\\d{2}-\\d{2}")) {
-            JOptionPane.showMessageDialog(this, "Invalid date format. Use YYYY-MM-DD", "Error", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
 
         String newTime = JOptionPane.showInputDialog(this, "New time (HH:MM):", tableModel.getValueAt(selectedRow, 3));
         if (newTime == null) return;
-        if (!newTime.trim().matches("\\d{2}:\\d{2}")) {
-            JOptionPane.showMessageDialog(this, "Invalid time format. Use HH:MM", "Error", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
 
-        if (appointmentService.rescheduleAppointment(appointmentId, newDate.trim(), newTime.trim())) {
-            JOptionPane.showMessageDialog(this, "Appointment rescheduled successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
-            refreshTable();
-        } else {
-            JOptionPane.showMessageDialog(this, "The doctor is not available at that time. Please choose another slot.", "Error", JOptionPane.ERROR_MESSAGE);
+        try {
+            if (appointmentService.rescheduleAppointment(appointmentId, newDate, newTime)) {
+                JOptionPane.showMessageDialog(this, "Appointment rescheduled successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+                refreshTable();
+            } else {
+                JOptionPane.showMessageDialog(this, "Failed to reschedule appointment.", "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        } catch (IllegalArgumentException | SecurityException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 }

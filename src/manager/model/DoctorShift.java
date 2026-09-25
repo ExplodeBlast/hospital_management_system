@@ -8,7 +8,7 @@ import common.utils.FileManager;
  * One doctor's working hours on a given day, as stored in doctor_shifts.txt.
  */
 public class DoctorShift {
-    //shiftId TEXT · doctorId TEXT · day TEXT · startTime TEXT · endTime TEXT
+    //shiftId TEXT · doctorId TEXT · day DATE · startTime TIME · endTime TIME
 
     private String shiftId;
     private String doctorId;
@@ -62,9 +62,9 @@ public class DoctorShift {
     private static final ColumnValidator[] COLUMNS = {
         ColumnType.TEXT,   // shiftId
         ColumnType.TEXT,   // doctorId
-        ColumnType.TEXT,   // day
-        ColumnType.TEXT,   // startTime
-        ColumnType.TEXT    // endTime
+        ColumnType.DATE,   // day
+        ColumnType.TIME,   // startTime
+        ColumnType.TIME    // endTime
     };
 
     public static ColumnValidator[] getColumns() {

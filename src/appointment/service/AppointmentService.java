@@ -1,17 +1,33 @@
 package appointment.service;
 
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
 
 import appointment.model.Appointment;
 import appointment.repository.AppointmentRepository;
 import common.constants.FileConstants;
+import common.session.SessionManager;
+import manager.model.DoctorShift;
+import manager.repository.DoctorShiftRepository;
+import shared.model.User;
+import shared.repository.UserRepository;
 import shared.service.CreateNewID;
+import shared.validation.Validator;
 
 /**
  * Business logic for appointments, including conflict checking and scheduling.
  */
 public class AppointmentService {
+    public static final int SLOT_MINUTES = 30;
+
     private final AppointmentRepository appointmentRepository = new AppointmentRepository();
+    private final DoctorShiftRepository shiftRepository = new DoctorShiftRepository();
+    private final UserRepository userRepository = new UserRepository();
 
     /**
      * Books a new appointment if there is no conflict.
@@ -19,17 +35,17 @@ public class AppointmentService {
      * @param doctorId The doctor for the appointment.
      * @param date The appointment date (format: YYYY-MM-DD).
      * @param time The appointment time (format: HH:MM).
-     * @return The new appointment if successful, null if there is a conflict.
+     * @return The new appointment if successful, null otherwise.
      */
     public Appointment bookAppointment(String patientId, String doctorId, String date, String time) {
-        // Check for doctor-patient conflict
-        if (hasConflict(doctorId, date, time)) {
-            return null; // Doctor is already booked at this time
+        User current = SessionManager.requireRole("PATIENT");
+        if (!current.getUserID().equals(patientId)) {
+            throw new SecurityException("You can only book appointments for yourself.");
         }
+        checkSlot(null, patientId, doctorId, date, time);
 
-        // Create new appointment
         String appointmentId = CreateNewID.newID(FileConstants.APPOINTMENTS_FILE, "APT");
-        Appointment appointment = new Appointment(appointmentId, patientId, doctorId, date, time, "BOOKED");
+        Appointment appointment = new Appointment(appointmentId, patientId, doctorId, date.trim(), time.trim(), "BOOKED");
 
         if (appointmentRepository.addAppointment(appointment)) {
             return appointment;
@@ -38,14 +54,23 @@ public class AppointmentService {
     }
 
     /**
-     * Checks if a doctor has a conflict at the given date and time.
+     * Checks if a doctor has another appointment within 30 minutes of the given date and time.
      * @param doctorId The doctor ID.
      * @param date The appointment date.
      * @param time The appointment time.
      * @return true if there is a conflict, false otherwise.
      */
     public boolean hasConflict(String doctorId, String date, String time) {
-        return appointmentRepository.hasConflict(doctorId, date, time);
+        SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
+        if (!Validator.isValidTime(time)) {
+            return false;
+        }
+        for (Appointment other : appointmentRepository.findByDoctorId(doctorId)) {
+            if (!other.getStatus().equals("CANCELLED") && isTooClose(other, date, LocalTime.parse(time))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -54,6 +79,15 @@ public class AppointmentService {
      * @return true if successful.
      */
     public boolean cancelAppointment(String appointmentId) {
+        User current = SessionManager.requireRole("PATIENT");
+        Appointment appointment = findOwnAppointment(current, appointmentId);
+
+        if (appointment.getStatus().equals("COMPLETED")) {
+            throw new IllegalArgumentException("A completed appointment cannot be cancelled.");
+        }
+        if (appointment.getStatus().equals("CANCELLED")) {
+            throw new IllegalArgumentException("This appointment is already cancelled.");
+        }
         return appointmentRepository.cancelAppointment(appointmentId);
     }
 
@@ -62,27 +96,37 @@ public class AppointmentService {
      * @param appointmentId The appointment to reschedule.
      * @param newDate The new date (format: YYYY-MM-DD).
      * @param newTime The new time (format: HH:MM).
-     * @return true if successful, false if there is a conflict at the new time.
+     * @return true if successful.
      */
     public boolean rescheduleAppointment(String appointmentId, String newDate, String newTime) {
-        Appointment appointment = appointmentRepository.findById(appointmentId);
-        if (appointment == null) return false;
+        User current = SessionManager.requireRole("PATIENT");
+        Appointment appointment = findOwnAppointment(current, appointmentId);
 
-        // Only a live appointment can be moved
         String status = appointment.getStatus();
         if (!status.equals("BOOKED") && !status.equals("RESCHEDULED")) {
-            return false;
+            throw new IllegalArgumentException("A " + status.toLowerCase() + " appointment cannot be rescheduled.");
         }
-
-        // Check for conflict at new time
-        if (hasConflict(appointment.getDoctorId(), newDate, newTime)) {
-            return false; // Doctor is already booked at new time
+        if (newDate != null && newTime != null && newDate.trim().equals(appointment.getDate())
+                && newTime.trim().equals(appointment.getTime())) {
+            throw new IllegalArgumentException("That is already the appointment's date and time.");
         }
+        checkSlot(appointmentId, appointment.getPatientId(), appointment.getDoctorId(), newDate, newTime);
 
         // Date and time have no setters, so save a copy with the new slot under the same ID
         Appointment moved = new Appointment(appointment.getAppointmentId(), appointment.getPatientId(),
-                appointment.getDoctorId(), newDate, newTime, "RESCHEDULED");
+                appointment.getDoctorId(), newDate.trim(), newTime.trim(), "RESCHEDULED");
         return appointmentRepository.updateAppointment(moved);
+    }
+
+    public List<DoctorShift> getDoctorShifts(String doctorId, String date) {
+        SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
+        List<DoctorShift> result = new ArrayList<>();
+        for (DoctorShift shift : shiftRepository.findByDoctorID(doctorId)) {
+            if (date != null && shift.getDay().equals(date.trim())) {
+                result.add(shift);
+            }
+        }
+        return result;
     }
 
     /**
@@ -91,6 +135,10 @@ public class AppointmentService {
      * @return A list of the patient's appointments.
      */
     public List<Appointment> getPatientAppointments(String patientId) {
+        User current = SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
+        if (current.getRole().equals("PATIENT") && !current.getUserID().equals(patientId)) {
+            throw new SecurityException("You can only view your own appointments.");
+        }
         return appointmentRepository.findByPatientId(patientId);
     }
 
@@ -100,6 +148,7 @@ public class AppointmentService {
      * @return A list of the doctor's appointments.
      */
     public List<Appointment> getDoctorAppointments(String doctorId) {
+        SessionManager.requireRole("DOCTOR", "ADMIN", "MANAGER");
         return appointmentRepository.findByDoctorId(doctorId);
     }
 
@@ -110,6 +159,7 @@ public class AppointmentService {
      * @return A list of appointments on that date.
      */
     public List<Appointment> getDoctorAppointmentsByDate(String doctorId, String date) {
+        SessionManager.requireRole("DOCTOR", "ADMIN", "MANAGER");
         return appointmentRepository.findByDoctorAndDate(doctorId, date);
     }
 
@@ -119,7 +169,13 @@ public class AppointmentService {
      * @return The appointment, or null if not found.
      */
     public Appointment getAppointment(String appointmentId) {
-        return appointmentRepository.findById(appointmentId);
+        User current = SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
+        Appointment appointment = appointmentRepository.findById(appointmentId);
+        if (appointment != null && current.getRole().equals("PATIENT")
+                && !appointment.getPatientId().equals(current.getUserID())) {
+            throw new SecurityException("You can only view your own appointments.");
+        }
+        return appointment;
     }
 
     /**
@@ -127,6 +183,89 @@ public class AppointmentService {
      * @return A list of all appointments.
      */
     public List<Appointment> getAllAppointments() {
+        SessionManager.requireRole("DOCTOR", "ADMIN", "MANAGER");
         return appointmentRepository.getAllAppointments();
+    }
+
+    private Appointment findOwnAppointment(User current, String appointmentId) {
+        Appointment appointment = appointmentRepository.findById(appointmentId);
+        if (appointment == null) {
+            throw new IllegalArgumentException("Appointment " + appointmentId + " was not found.");
+        }
+        if (!appointment.getPatientId().equals(current.getUserID())) {
+            throw new SecurityException("You can only change your own appointments.");
+        }
+        return appointment;
+    }
+
+    private void checkSlot(String appointmentId, String patientId, String doctorId, String date, String time) {
+        if (Validator.isEmpty(doctorId) || Validator.isEmpty(date) || Validator.isEmpty(time)) {
+            throw new IllegalArgumentException("Please choose a doctor, a date and a time.");
+        }
+        date = date.trim();
+        time = time.trim();
+
+        LocalDate day;
+        LocalTime slot;
+        try {
+            day = LocalDate.parse(date);
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("Invalid date. Use YYYY-MM-DD, for example 2026-10-01.");
+        }
+        if (!Validator.isValidTime(time)) {
+            throw new IllegalArgumentException("Invalid time. Use HH:MM in 24-hour format, for example 14:30.");
+        }
+        slot = LocalTime.parse(time);
+        if (!LocalDateTime.of(day, slot).isAfter(LocalDateTime.now())) {
+            throw new IllegalArgumentException("The appointment must be in the future.");
+        }
+
+        User doctor = userRepository.findById(doctorId);
+        if (doctor == null || !doctor.getRole().equals("DOCTOR")) {
+            throw new IllegalArgumentException("Doctor " + doctorId + " does not exist.");
+        }
+        if (!isOnShift(doctorId, date, slot)) {
+            throw new IllegalArgumentException(doctor.getFullName() + " is not on shift for a " + SLOT_MINUTES
+                    + "-minute appointment at " + time + " on " + date + ".");
+        }
+
+        for (Appointment other : appointmentRepository.findByDoctorId(doctorId)) {
+            if (!other.getStatus().equals("CANCELLED") && !other.getAppointmentId().equals(appointmentId)
+                    && isTooClose(other, date, slot)) {
+                throw new IllegalArgumentException("The doctor is already booked at that time. Please choose another slot.");
+            }
+        }
+
+        for (Appointment other : appointmentRepository.findByPatientId(patientId)) {
+            boolean active = other.getStatus().equals("BOOKED") || other.getStatus().equals("RESCHEDULED");
+            if (active && !other.getAppointmentId().equals(appointmentId) && isTooClose(other, date, slot)) {
+                throw new IllegalArgumentException("You already have an appointment at that time.");
+            }
+        }
+    }
+
+    private boolean isTooClose(Appointment other, String date, LocalTime slot) {
+        if (!other.getDate().equals(date) || !Validator.isValidTime(other.getTime())) {
+            return false;
+        }
+        long gap = Duration.between(LocalTime.parse(other.getTime()), slot).abs().toMinutes();
+        return gap < SLOT_MINUTES;
+    }
+
+    private boolean isOnShift(String doctorId, String date, LocalTime slot) {
+        for (DoctorShift shift : shiftRepository.findByDoctorID(doctorId)) {
+            if (!shift.getDay().equals(date)) continue;
+            try {
+                LocalTime start = LocalTime.parse(shift.getStartTime());
+                LocalTime end = LocalTime.parse(shift.getEndTime());
+                if (!slot.isBefore(start) && !slot.plusMinutes(SLOT_MINUTES).isAfter(end)
+                        && slot.isBefore(slot.plusMinutes(SLOT_MINUTES))) {
+                    return true;
+                }
+            } catch (DateTimeParseException e) {
+                continue;
+            }
+        }
+        return false;
     }
 }

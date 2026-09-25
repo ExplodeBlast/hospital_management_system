@@ -13,9 +13,7 @@ import javax.swing.JTextField;
 
 import admin.model.Facility;
 import admin.model.FacilityType;
-import admin.repository.FacilityRepository;
-import common.constants.FileConstants;
-import shared.service.CreateNewID;
+import admin.service.FacilityService;
 import shared.ui.CrudTablePanel;
 import shared.ui.UiHelpers;
 
@@ -25,7 +23,7 @@ import shared.ui.UiHelpers;
  * X-ray rooms - so the type decides which rows it shows and what it saves.
  */
 public class FacilityManagement extends JPanel {
-    private final FacilityRepository facilityRepository = new FacilityRepository();
+    private final FacilityService facilityService = new FacilityService();
     private final FacilityType type;
     private final CrudTablePanel crudTablePanel;
 
@@ -48,7 +46,7 @@ public class FacilityManagement extends JPanel {
 
     private List<Object[]> loadRows() {
         List<Object[]> rows = new ArrayList<>();
-        for (Facility facility : facilityRepository.findByType(type)) {
+        for (Facility facility : facilityService.getFacilities(type)) {
             rows.add(new Object[]{facility.getFacilityId(), facility.getName(), facility.getStatus()});
         }
         return rows;
@@ -73,30 +71,23 @@ public class FacilityManagement extends JPanel {
             int result = JOptionPane.showConfirmDialog(this, formPanel, "Add " + type.getLabel(), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (result != JOptionPane.OK_OPTION) break;
 
-            String name = nameField.getText().trim();
-            String status = (String) statusBox.getSelectedItem();
-
-            if (name.isEmpty()) {
-                UiHelpers.error(this, "Invalid Input", "Name must be filled.");
-                continue;
-            }
-
-            synchronized (this) {
-                String newId = CreateNewID.newID(FileConstants.FACILITIES_FILE, type.getIdPrefix());
-                Facility facility = new Facility(newId, type, name, status);
-                if (!facilityRepository.addFacility(facility)) {
-                    UiHelpers.error(this, "Add Failed", "Failed to add " + type.getLabel().toLowerCase() + ": " + newId);
+            try {
+                if (facilityService.addFacility(type, nameField.getText(), (String) statusBox.getSelectedItem()) == null) {
+                    UiHelpers.error(this, "Add Failed", "Failed to save the " + type.getLabel().toLowerCase() + ".");
                     continue;
                 }
-                JOptionPane.showMessageDialog(this, type.getLabel() + " added successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
-                crudTablePanel.refresh();
-                break;
+            } catch (IllegalArgumentException | SecurityException e) {
+                UiHelpers.error(this, "Invalid Input", e.getMessage());
+                continue;
             }
+            JOptionPane.showMessageDialog(this, type.getLabel() + " added successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+            crudTablePanel.refresh();
+            break;
         }
     }
 
     private void editFacility(String facilityId) {
-        Facility facilityToEdit = facilityRepository.findById(facilityId);
+        Facility facilityToEdit = facilityService.getFacility(facilityId);
         // The table is only reloaded on refresh, so the selected row may name a
         // facility that has since been removed from the file.
         if (facilityToEdit == null) {
@@ -112,26 +103,15 @@ public class FacilityManagement extends JPanel {
             int result = JOptionPane.showConfirmDialog(this, formPanel, "Edit " + type.getLabel(), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (result != JOptionPane.OK_OPTION) break;
 
-            String name = nameField.getText().trim();
-            String status = (String) statusBox.getSelectedItem();
-
-            if (name.isEmpty()) {
-                UiHelpers.error(this, "Invalid Input", "Name must be filled.");
+            try {
+                if (!facilityService.updateFacility(facilityId, nameField.getText(), (String) statusBox.getSelectedItem())) {
+                    UiHelpers.error(this, "Update Failed", "Failed to update " + type.getLabel().toLowerCase() + ": " + facilityId);
+                    crudTablePanel.refresh();
+                    return;
+                }
+            } catch (IllegalArgumentException | SecurityException e) {
+                UiHelpers.error(this, "Invalid Input", e.getMessage());
                 continue;
-            }
-
-            if (name.equals(facilityToEdit.getName()) && status.equals(facilityToEdit.getStatus())) {
-                UiHelpers.error(this, "No Changes", "No changes were made to the " + type.getLabel().toLowerCase() + ".");
-                continue;
-            }
-
-            facilityToEdit.setName(name);
-            facilityToEdit.setStatus(status);
-
-            if (!facilityRepository.updateFacility(facilityToEdit)) {
-                UiHelpers.error(this, "Update Failed", "Failed to update " + type.getLabel().toLowerCase() + ": " + facilityId);
-                crudTablePanel.refresh();
-                return;
             }
             JOptionPane.showMessageDialog(this, type.getLabel() + " updated successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
             crudTablePanel.refresh();
@@ -140,12 +120,12 @@ public class FacilityManagement extends JPanel {
     }
 
     private void deleteFacilities(String[] facilityIds) {
-        for (String id : facilityIds) {
-            if (!facilityRepository.deleteFacility(id)) {
-                UiHelpers.error(this, "Delete Failed", "Failed to delete " + type.getLabel().toLowerCase() + ": " + id);
-                crudTablePanel.refresh(); // earlier ones are already gone - do not leave them on screen
-                return;
+        try {
+            if (!facilityService.deleteFacilities(facilityIds)) {
+                UiHelpers.error(this, "Delete Failed", "Some " + type.getLabel().toLowerCase() + "s could not be deleted.");
             }
+        } catch (IllegalArgumentException | SecurityException e) {
+            UiHelpers.error(this, "Cannot Delete", e.getMessage());
         }
         crudTablePanel.refresh();
     }

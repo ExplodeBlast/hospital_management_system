@@ -13,6 +13,10 @@ public class MedicalRecordRepository {
         return FileManager.addLine(FileConstants.MEDICAL_RECORDS_FILE, record.toLine());
     }
 
+    public boolean update(MedicalRecord oldRecord, MedicalRecord newRecord) {
+        return FileManager.editLine(FileConstants.MEDICAL_RECORDS_FILE, oldRecord.toLine(), newRecord.toLine());
+    }
+
     public boolean delete(MedicalRecord record) {
         return FileManager.deleteLine(FileConstants.MEDICAL_RECORDS_FILE, record.toLine());
     }

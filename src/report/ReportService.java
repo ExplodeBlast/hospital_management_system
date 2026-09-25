@@ -6,14 +6,19 @@ import appointment.model.Appointment;
 import appointment.repository.AppointmentRepository;
 import billing.model.Billing;
 import billing.repository.BillingRepository;
+import common.session.SessionManager;
+import manager.model.DoctorShift;
 import manager.repository.DoctorShiftRepository;
 import patient.model.Feedback;
 import patient.repository.FeedbackRepository;
 import shared.model.User;
 import shared.repository.UserRepository;
+import shared.validation.Validator;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Service responsible for generating hospital reports.
@@ -22,67 +27,65 @@ import java.util.List;
  */
 public class ReportService {
 
-    private final BillingRepository billingRepository;
-    private final DoctorShiftRepository doctorShiftRepository;
+    private final BillingRepository billingRepository = new BillingRepository();
+    private final DoctorShiftRepository doctorShiftRepository = new DoctorShiftRepository();
     private final UserRepository userRepository = new UserRepository();
     private final AppointmentRepository appointmentRepository = new AppointmentRepository();
     private final FeedbackRepository feedbackRepository = new FeedbackRepository();
     private final DepartmentRepository departmentRepository = new DepartmentRepository();
 
-    public ReportService(
-            BillingRepository billingRepository,
-            DoctorShiftRepository doctorShiftRepository
-    ) {
-        if (billingRepository == null) {
-            throw new IllegalArgumentException(
-                    "Billing repository cannot be null."
-            );
-        }
-
-        if (doctorShiftRepository == null) {
-            throw new IllegalArgumentException(
-                    "Doctor shift repository cannot be null."
-            );
-        }
-
-        this.billingRepository = billingRepository;
-        this.doctorShiftRepository = doctorShiftRepository;
-    }
-
     /**
      * Generates the current hospital report.
      */
     public HospitalReport generateReport() {
+        SessionManager.requireRole("MANAGER");
 
         List<Billing> billings = billingRepository.getAll();
 
-        int totalBills = billings.size();
-
-        double totalConsultationFees = 0.0;
-        double totalInsuranceDeduction = 0.0;
         double totalRevenue = 0.0;
+        double totalInsurancePaid = 0.0;
+        double totalPatientPaid = 0.0;
 
         for (Billing billing : billings) {
-            totalConsultationFees += billing.getConsultFee();
-            totalInsuranceDeduction += billing.getInsuranceDeduction();
-            totalRevenue += billing.getFinalAmount();
+            totalRevenue += billing.getConsultFee();
+            totalInsurancePaid += billing.getInsuranceDeduction();
+            totalPatientPaid += billing.getFinalAmount();
         }
 
-        int totalPatients = userRepository.findByRole("PATIENT").size();
-        int totalDoctors = userRepository.findByRole("DOCTOR").size();
-        int totalAppointments = appointmentRepository.getAllAppointments().size();
-        int totalDoctorShifts = doctorShiftRepository.findAll().size();
+        Set<String> doctorIds = existingDoctorIds();
+
+        int totalDoctorShifts = 0;
+        for (DoctorShift shift : doctorShiftRepository.findAll()) {
+            if (doctorIds.contains(shift.getDoctorId()) && Validator.isValidDate(shift.getDay())
+                    && Validator.isValidTime(shift.getStartTime()) && Validator.isValidTime(shift.getEndTime())) {
+                totalDoctorShifts++;
+            }
+        }
+
+        int totalAppointments = 0;
+        for (Appointment appointment : activeAppointments()) {
+            if (doctorIds.contains(appointment.getDoctorId())) {
+                totalAppointments++;
+            }
+        }
+
+        List<Feedback> ratedDoctorFeedback = new ArrayList<>();
+        for (Feedback item : feedbackRepository.getAllFeedback()) {
+            if (doctorIds.contains(item.getDoctorId())) {
+                ratedDoctorFeedback.add(item);
+            }
+        }
 
         return new HospitalReport(
-                totalPatients,
-                totalDoctors,
+                userRepository.findByRole("PATIENT").size(),
+                doctorIds.size(),
                 totalAppointments,
                 totalDoctorShifts,
-                averageOf(feedbackRepository.getAllFeedback()),
-                totalBills,
-                totalConsultationFees,
-                totalInsuranceDeduction,
-                totalRevenue
+                averageOf(ratedDoctorFeedback),
+                billings.size(),
+                totalRevenue,
+                totalInsurancePaid,
+                totalPatientPaid
         );
     }
 
@@ -91,6 +94,7 @@ public class ReportService {
      * Doctors nobody has rated yet are included with a count of 0.
      */
     public List<DoctorRating> getDoctorRatings() {
+        SessionManager.requireRole("MANAGER");
         List<DoctorRating> ratings = new ArrayList<>();
 
         for (User doctor : userRepository.findByRole("DOCTOR")) {
@@ -111,27 +115,63 @@ public class ReportService {
      * department when its doctor is assigned to that department.
      */
     public List<DepartmentStatistic> getDepartmentStatistics() {
+        SessionManager.requireRole("MANAGER");
         List<DepartmentStatistic> statistics = new ArrayList<>();
-        List<Appointment> appointments = appointmentRepository.getAllAppointments();
+        Set<String> existingDoctors = existingDoctorIds();
+        List<Appointment> appointments = activeAppointments();
 
         for (Department department : departmentRepository.findAll()) {
-            List<String> doctorIds = department.getDoctorIds();
-
-            int appointmentCount = 0;
-            for (Appointment appointment : appointments) {
-                if (doctorIds.contains(appointment.getDoctorId())) {
-                    appointmentCount++;
-                }
-            }
-
-            statistics.add(new DepartmentStatistic(
-                    department.getName(),
-                    doctorIds.size(),
-                    appointmentCount
-            ));
+            statistics.add(statisticFor(department.getName(), department.getDoctorIds(),
+                    existingDoctors, appointments));
         }
 
         return statistics;
+    }
+
+    public DepartmentStatistic getAllDepartmentsTotal() {
+        SessionManager.requireRole("MANAGER");
+        List<String> allDoctorIds = new ArrayList<>();
+        for (Department department : departmentRepository.findAll()) {
+            allDoctorIds.addAll(department.getDoctorIds());
+        }
+        return statisticFor("All departments", allDoctorIds, existingDoctorIds(), activeAppointments());
+    }
+
+    private DepartmentStatistic statisticFor(String name, List<String> assignedIds,
+                                             Set<String> existingDoctors, List<Appointment> appointments) {
+        Set<String> doctorIds = new LinkedHashSet<>();
+        for (String doctorId : assignedIds) {
+            if (existingDoctors.contains(doctorId)) {
+                doctorIds.add(doctorId);
+            }
+        }
+
+        int appointmentCount = 0;
+        for (Appointment appointment : appointments) {
+            if (doctorIds.contains(appointment.getDoctorId())) {
+                appointmentCount++;
+            }
+        }
+
+        return new DepartmentStatistic(name, doctorIds.size(), appointmentCount);
+    }
+
+    private Set<String> existingDoctorIds() {
+        Set<String> ids = new LinkedHashSet<>();
+        for (User doctor : userRepository.findByRole("DOCTOR")) {
+            ids.add(doctor.getUserID());
+        }
+        return ids;
+    }
+
+    private List<Appointment> activeAppointments() {
+        List<Appointment> active = new ArrayList<>();
+        for (Appointment appointment : appointmentRepository.getAllAppointments()) {
+            if (!"CANCELLED".equals(appointment.getStatus())) {
+                active.add(appointment);
+            }
+        }
+        return active;
     }
 
     /** Average rating of the given feedback, or 0.0 if there is none. */

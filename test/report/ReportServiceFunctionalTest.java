@@ -1,33 +1,40 @@
 package report;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import admin.model.Department;
 import admin.repository.DepartmentRepository;
-import appointment.service.AppointmentService;
+import appointment.model.Appointment;
+import appointment.repository.AppointmentRepository;
+import billing.model.Billing;
 import billing.repository.BillingRepository;
 import common.constants.FileConstants;
-import doctor.model.Doctor;
+import common.session.SessionManager;
+import manager.model.DoctorShift;
 import manager.repository.DoctorShiftRepository;
 import patient.model.Feedback;
-import patient.model.Patient;
 import patient.repository.FeedbackRepository;
+import shared.model.User;
 import shared.repository.UserRepository;
 
 class ReportServiceFunctionalTest {
-    private final ReportService reports = new ReportService(new BillingRepository(), new DoctorShiftRepository());
+    private final ReportService reports = new ReportService();
     private final UserRepository users = new UserRepository();
-    private final AppointmentService appointments = new AppointmentService();
+    private final AppointmentRepository appointments = new AppointmentRepository();
     private final FeedbackRepository feedback = new FeedbackRepository();
     private final DepartmentRepository departments = new DepartmentRepository();
+    private final BillingRepository bills = new BillingRepository();
+    private final DoctorShiftRepository shifts = new DoctorShiftRepository();
 
     @BeforeEach
     void seedHospital() throws IOException {
@@ -38,15 +45,17 @@ class ReportServiceFunctionalTest {
                 FileConstants.BILLING_FILE, FileConstants.DOCTOR_SHIFTS_FILE}) {
             Files.deleteIfExists(Path.of(file));
         }
-        users.addUser(new Doctor("U001", "tan", "x", "Dr Tan", "M", "0123456789", "tan@h.com", "DOCTOR"));
-        users.addUser(new Doctor("U002", "lim", "x", "Dr Lim", "F", "0123456789", "lim@h.com", "DOCTOR"));
-        users.addUser(new Patient("P001", "ali", "x", "Ali", "M", "0123456789", "ali@h.com", "PATIENT"));
-        users.addUser(new Patient("P002", "siti", "x", "Siti", "F", "0123456789", "siti@h.com", "PATIENT"));
-        users.addUser(new Patient("P003", "raj", "x", "Raj", "M", "0123456789", "raj@h.com", "PATIENT"));
+        users.addUser(user("U001", "Dr Tan", "DOCTOR"));
+        users.addUser(user("U002", "Dr Lim", "DOCTOR"));
+        users.addUser(user("P001", "Ali", "PATIENT"));
+        users.addUser(user("P002", "Siti", "PATIENT"));
+        users.addUser(user("P003", "Raj", "PATIENT"));
+        User manager = user("U010", "Mary", "MANAGER");
+        users.addUser(manager);
 
-        appointments.bookAppointment("P001", "U001", "2026-10-01", "09:00");
-        appointments.bookAppointment("P002", "U001", "2026-10-01", "10:00");
-        appointments.bookAppointment("P003", "U002", "2026-10-01", "09:00");
+        appointments.addAppointment(new Appointment("A001", "P001", "U001", "2026-10-01", "09:00", "BOOKED"));
+        appointments.addAppointment(new Appointment("A002", "P002", "U001", "2026-10-01", "10:00", "BOOKED"));
+        appointments.addAppointment(new Appointment("A003", "P003", "U002", "2026-10-01", "09:00", "BOOKED"));
 
         feedback.addFeedback(new Feedback("P001", "U001", 5, "Great"));
         feedback.addFeedback(new Feedback("P002", "U001", 3, "OK"));
@@ -54,6 +63,17 @@ class ReportServiceFunctionalTest {
 
         departments.addDepartment(new Department("D001", "Cardiology", "Heart", List.of("U001", "U002")));
         departments.addDepartment(new Department("D002", "Neurology", "Brain", List.of()));
+
+        SessionManager.setCurrentUser(manager);
+    }
+
+    @AfterEach
+    void logOut() {
+        SessionManager.logout();
+    }
+
+    private User user(String id, String name, String role) {
+        return User.create(id, id.toLowerCase(), "x", name, "M", "0123456789", id + "@h.com", role);
     }
 
     @Test
@@ -66,10 +86,75 @@ class ReportServiceFunctionalTest {
     }
 
     @Test
+    void leavesCancelledAppointmentsOutOfTotalAndDepartmentCounts() {
+        appointments.addAppointment(new Appointment("A004", "P001", "U002", "2026-10-02", "09:00", "CANCELLED"));
+
+        assertEquals(3, reports.generateReport().getTotalAppointments());
+        assertEquals(3, reports.getDepartmentStatistics().get(0).getAppointmentCount());
+    }
+
+    @Test
+    void revenueIsEveryFeeBilledSplitIntoInsuranceAndPatientParts() {
+        bills.add(new Billing("B001", "P001", 150.0, 100.0, 50.0, "U001"));
+        bills.add(new Billing("B002", "P002", 80.0, 0.0, 80.0, "U001"));
+
+        HospitalReport report = reports.generateReport();
+
+        assertEquals(2, report.getTotalBills());
+        assertEquals(230.0, report.getTotalRevenue(), 0.001);
+        assertEquals(100.0, report.getTotalInsurancePaid(), 0.001);
+        assertEquals(130.0, report.getTotalPatientPaid(), 0.001);
+    }
+
+    @Test
     void averagesEveryRatingAcrossTheHospital() {
         HospitalReport report = reports.generateReport();
 
         assertEquals(4.0, report.getAverageDoctorRating(), 0.001); // (5 + 3 + 4) / 3
+    }
+
+    @Test
+    void ignoresDoctorsThatNoLongerExist() {
+        feedback.addFeedback(new Feedback("P001", "U099", 1, "Deleted doctor"));
+        shifts.create(new DoctorShift("SH001", "U001", "2026-10-01", "09:00", "12:00"));
+        shifts.create(new DoctorShift("SH002", "U099", "2026-10-01", "09:00", "12:00"));
+        departments.addDepartment(new Department("D003", "Orthopedic", "Bones", List.of("U099", "U002")));
+
+        HospitalReport report = reports.generateReport();
+
+        assertEquals(4.0, report.getAverageDoctorRating(), 0.001);
+        assertEquals(1, report.getTotalDoctorShifts());
+        assertEquals(1, reports.getDepartmentStatistics().get(2).getDoctorCount());
+    }
+
+    @Test
+    void totalAppointmentsLeavesOutDeletedDoctorsLikeTheAllDepartmentsRow() {
+        appointments.addAppointment(new Appointment("A005", "P001", "U099", "2026-10-03", "09:00", "BOOKED"));
+
+        assertEquals(3, reports.generateReport().getTotalAppointments());
+        assertEquals(3, reports.getAllDepartmentsTotal().getAppointmentCount());
+    }
+
+    @Test
+    void shiftCountSkipsRowsWithAnUnreadableDateOrTime() {
+        shifts.create(new DoctorShift("SH001", "U001", "2026-10-01", "09:00", "12:00"));
+        shifts.create(new DoctorShift("SH002", "U001", "2026-10-01", "nine", "12:00"));
+        shifts.create(new DoctorShift("SH003", "U002", "someday", "09:00", "12:00"));
+
+        assertEquals(1, reports.generateReport().getTotalDoctorShifts());
+    }
+
+    @Test
+    void countsADoctorInTwoDepartmentsOnceInTheTotal() {
+        departments.addDepartment(new Department("D003", "Orthopedic", "Bones", List.of("U001", "U001")));
+
+        List<DepartmentStatistic> stats = reports.getDepartmentStatistics();
+        DepartmentStatistic total = reports.getAllDepartmentsTotal();
+
+        assertEquals(1, stats.get(2).getDoctorCount());
+        assertEquals(2, stats.get(2).getAppointmentCount());
+        assertEquals(2, total.getDoctorCount());
+        assertEquals(3, total.getAppointmentCount());
     }
 
     @Test
@@ -97,5 +182,14 @@ class ReportServiceFunctionalTest {
         assertEquals("Neurology", stats.get(1).getDepartmentName());
         assertEquals(0, stats.get(1).getDoctorCount());
         assertEquals(0, stats.get(1).getAppointmentCount());
+    }
+
+    @Test
+    void onlyManagersCanViewReports() {
+        SessionManager.setCurrentUser(user("U001", "Dr Tan", "DOCTOR"));
+
+        assertThrows(SecurityException.class, () -> reports.generateReport());
+        assertThrows(SecurityException.class, () -> reports.getDoctorRatings());
+        assertThrows(SecurityException.class, () -> reports.getDepartmentStatistics());
     }
 }

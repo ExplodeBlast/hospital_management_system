@@ -3,10 +3,12 @@ package prescription.service;
 import java.util.List;
 
 import common.constants.FileConstants;
+import common.session.SessionManager;
 import medicalrecord.model.MedicalRecord;
 import medicalrecord.service.MedicalRecordService;
 import prescription.model.Prescription;
 import prescription.repository.PrescriptionRepository;
+import shared.model.User;
 import shared.service.CreateNewID;
 import shared.validation.Validator;
 
@@ -17,7 +19,7 @@ public class PrescriptionService {
 
     public Prescription createPrescription(String doctorId, String recordId,
             String medicine, String dosage, String duration, String notes) {
-        doctorId = required(doctorId, "Doctor ID");
+        doctorId = requireDoctor(doctorId);
         recordId = required(recordId, "Medical record ID");
         validatePrescriptionDetails(medicine, dosage, duration);
         medicine = medicine.trim();
@@ -35,7 +37,7 @@ public class PrescriptionService {
     }
 
     public List<Prescription> getPrescriptionsForRecord(String doctorId, String recordId) {
-        doctorId = required(doctorId, "Doctor ID");
+        doctorId = requireDoctor(doctorId);
         recordId = required(recordId, "Medical record ID");
         requireOwnership(doctorId, recordId);
         return repository.findByRecordId(recordId);
@@ -43,11 +45,19 @@ public class PrescriptionService {
 
     /** A patient may only read prescriptions attached to their own medical records. */
     public List<Prescription> getPrescriptionsForPatient(String patientId, MedicalRecord record) {
+        User user = SessionManager.requireRole("PATIENT", "MANAGER");
         patientId = required(patientId, "Patient ID");
+        if ("PATIENT".equals(user.getRole()) && !patientId.equals(user.getUserID())) {
+            throw new SecurityException("Patients can only view their own prescriptions.");
+        }
         if (record == null || !patientId.equals(record.getPatientId())) {
             throw new SecurityException("The medical record belongs to another patient.");
         }
-        return repository.findByRecordId(record.getRecordId());
+        MedicalRecord stored = medicalRecordService.findById(record.getRecordId());
+        if (stored == null || !patientId.equals(stored.getPatientId())) {
+            throw new SecurityException("The medical record belongs to another patient.");
+        }
+        return repository.findByRecordId(stored.getRecordId());
     }
 
     public boolean validateOptionalPrescription(String medicine, String dosage, String duration, String notes) {
@@ -60,7 +70,7 @@ public class PrescriptionService {
     }
 
     public void deletePrescription(String doctorId, Prescription prescription) {
-        doctorId = required(doctorId, "Doctor ID");
+        doctorId = requireDoctor(doctorId);
         if (prescription == null) {
             throw new IllegalArgumentException("Prescription is required.");
         }
@@ -80,6 +90,15 @@ public class PrescriptionService {
         }
     }
 
+    private String requireDoctor(String doctorId) {
+        User user = SessionManager.requireRole("DOCTOR");
+        doctorId = required(doctorId, "Doctor ID");
+        if (!doctorId.equals(user.getUserID())) {
+            throw new SecurityException("Doctors can only manage prescriptions under their own ID.");
+        }
+        return doctorId;
+    }
+
     private String required(String value, String label) {
         if (value == null || value.trim().isEmpty()) {
             throw new IllegalArgumentException(label + " is required.");
@@ -87,7 +106,7 @@ public class PrescriptionService {
         return value.trim();
     }
 
-    private void validatePrescriptionDetails(String medicine, String dosage, String duration) {
+    public void validatePrescriptionDetails(String medicine, String dosage, String duration) {
         required(medicine, "Medicine");
         required(dosage, "Dosage");
         required(duration, "Duration");

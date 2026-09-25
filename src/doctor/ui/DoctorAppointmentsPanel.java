@@ -54,7 +54,7 @@ public class DoctorAppointmentsPanel extends JPanel {
                 model.addRow(new Object[]{a.getAppointmentId(), a.getPatientId(),
                         a.getDate(), a.getTime(), a.getStatus()});
             }
-        } catch (IllegalArgumentException | FileOperationException e) {
+        } catch (IllegalArgumentException | SecurityException | FileOperationException e) {
             showError(e.getMessage());
         }
     }
@@ -68,6 +68,13 @@ public class DoctorAppointmentsPanel extends JPanel {
         Appointment appointment = appointments.get(table.convertRowIndexToModel(row));
         if (!service.canStartConsultation(appointment)) {
             showError("Only booked or rescheduled appointments can start a consultation.");
+            return;
+        }
+        try {
+            service.checkReadyForConsultation(doctor.getUserID(), appointment);
+        } catch (IllegalArgumentException | IllegalStateException | SecurityException
+                | FileOperationException e) {
+            showError(e.getMessage());
             return;
         }
         startConsultation.accept(appointment);

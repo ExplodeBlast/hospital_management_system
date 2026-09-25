@@ -27,13 +27,16 @@ public class FileConstants {
     public static final String INSURANCE_FILE = "data/insurance.txt";
     public static final String NOTIFICATIONS_FILE = "data/notifications.txt";
     public static final String ACTIVITY_LOG_FILE = "data/activity_log.txt";
+    public static final String DOCTOR_MANAGERS_FILE = "data/doctor_managers.txt";
+    public static final String ID_COUNTERS_FILE = "data/id_counters.txt";
 
     public static final String[] ALL_DATA_FILES = {
         USERS_FILE, APPOINTMENTS_FILE, MEDICAL_RECORDS_FILE,
         PRESCRIPTIONS_FILE, DEPARTMENTS_FILE, WARDS_FILE, FACILITIES_FILE,
         FEEDBACK_FILE, BILLING_FILE, DOCTOR_SHIFTS_FILE,
         CONSULTATION_RATES_FILE, INSURANCE_FILE,
-        NOTIFICATIONS_FILE, ACTIVITY_LOG_FILE
+        NOTIFICATIONS_FILE, ACTIVITY_LOG_FILE, DOCTOR_MANAGERS_FILE,
+        ID_COUNTERS_FILE
     };
 
     public static final String[] SALT_FOR_ENCRYPTION = {"s@lt1", "s@lt2", "s@lt3", "s@lt4", "s@lt5"};

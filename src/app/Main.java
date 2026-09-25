@@ -40,7 +40,7 @@ public class Main {
 
         try {
             if (!DataFiles.ensureAdminUserExists()) {
-                JOptionPane.showMessageDialog(null, "Failed to create admin user.", "Error", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(null, "There is no admin account, and the default one could not be created.\nIts username or email may already be in use.", "Error", JOptionPane.ERROR_MESSAGE);
             }
         } catch (FileOperationException e) {
             JOptionPane.showMessageDialog(null, "An error occurred while ensuring admin user exists: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
@@ -51,9 +51,10 @@ public class Main {
             for (SelfCheckIssue issue : reports.getIssues()) {
                 message.append(issue.getfilePath()).append(" line ").append(issue.getlineNumber()).append(": ").append(issue.getmessage()).append("\n");
             }
+            message.append("\nPlease fix or remove these rows.");
             JOptionPane.showMessageDialog(null, message.toString(), "Data File Issues", JOptionPane.WARNING_MESSAGE);
-        } else {
-            SwingUtilities.invokeLater(() -> new LoginFrame().setVisible(true));
         }
+
+        SwingUtilities.invokeLater(() -> new LoginFrame().setVisible(true));
     }
 }

@@ -25,7 +25,8 @@ public class DoctorHistoryPanel extends JPanel {
     private final MedicalRecordService recordService = new MedicalRecordService();
     private final PrescriptionService prescriptionService = new PrescriptionService();
     private final DefaultTableModel recordsModel = readOnlyModel(new String[]{
-            "Record ID", "Patient", "Date", "Vital Signs", "Diagnosis", "Notes", "Lab", "Imaging"});
+            "Record ID", "Patient", "Date", "Vital Signs", "Diagnosis", "Notes", "Lab", "X-Ray", "Imaging",
+            "Prescriptions"});
     private final DefaultTableModel prescriptionsModel = readOnlyModel(new String[]{
             "Prescription ID", "Medicine", "Dosage", "Duration", "Instructions"});
     private final JTable recordsTable = new JTable(recordsModel);
@@ -56,9 +57,10 @@ public class DoctorHistoryPanel extends JPanel {
             for (MedicalRecord r : records) {
                 recordsModel.addRow(new Object[]{r.getRecordId(), r.getPatientId(), r.getVisitDate(),
                         r.getVitalSigns(), r.getDiagnosis(), r.getConsultNotes(),
-                        r.getLabRequests(), r.getImagingRequests()});
+                        r.getLabRequests(), r.getXRayRequest(), r.getOtherImagingRequest(),
+                        r.getPrescription()});
             }
-        } catch (IllegalArgumentException | FileOperationException e) {
+        } catch (IllegalArgumentException | SecurityException | FileOperationException e) {
             showError(e.getMessage());
         }
     }

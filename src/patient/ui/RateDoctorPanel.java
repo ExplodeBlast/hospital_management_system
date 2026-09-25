@@ -11,21 +11,17 @@ import javax.swing.BorderFactory;
 import javax.swing.JOptionPane;
 import javax.swing.SpinnerNumberModel;
 
-import appointment.service.AppointmentService;
 import patient.model.Feedback;
 import patient.model.Patient;
 import patient.service.FeedbackService;
 import shared.model.User;
-import common.utils.FileManager;
-import common.constants.FileConstants;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import javax.swing.Box;
 import shared.ui.Forms;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
 
 /**
  * Panel for rating doctors based on completed appointments.
@@ -35,7 +31,6 @@ public class RateDoctorPanel extends JPanel {
     private final PatientDashboard dashboard;
     private final Patient patient;
     private final FeedbackService feedbackService = new FeedbackService();
-    private final AppointmentService appointmentService = new AppointmentService();
     
     private JComboBox<String> doctorCombo;
     private JSpinner ratingSpinner;
@@ -76,31 +71,19 @@ public class RateDoctorPanel extends JPanel {
                 Forms.row("Comments:", new JScrollPane(commentArea)),
                 buttons), BorderLayout.CENTER);
         add(top, BorderLayout.NORTH);
+
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent e) {
+                loadDoctorsPatientHasSeen();
+            }
+        });
     }
 
     private void loadDoctorsPatientHasSeen() {
         doctorCombo.removeAllItems();
-        
-        // Get all doctors the patient has appointments with
-        Set<String> doctorIds = new HashSet<>();
-        List<String> appointments = FileManager.readLines(FileConstants.APPOINTMENTS_FILE);
-        for (String line : appointments) {
-            String[] parts = line.split("\\|");
-            if (parts.length >= 3 && parts[1].equals(patient.getUserID())) {
-                // This appointment belongs to this patient
-                doctorIds.add(parts[2]); // doctorId is at index 2
-            }
-        }
-        
-        // Load doctor details
-        for (String doctorId : doctorIds) {
-            for (String line : FileManager.readLines(FileConstants.USERS_FILE)) {
-                User user = User.fromLine(line);
-                if (user != null && user.getUserID().equals(doctorId) && user.getRole().equals("DOCTOR")) {
-                    doctorCombo.addItem(user.getUserID() + " - " + user.getFullName());
-                    break;
-                }
-            }
+        for (User doctor : feedbackService.getDoctorsToRate(patient.getUserID())) {
+            doctorCombo.addItem(doctor.getUserID() + " - " + doctor.getFullName());
         }
         
         if (doctorCombo.getItemCount() == 0) {
@@ -120,20 +103,13 @@ public class RateDoctorPanel extends JPanel {
         int rating = (int) ratingSpinner.getValue();
         String comment = commentArea.getText().trim();
 
-        if (comment.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Please enter a comment.", "Error", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-
-        // Create or update feedback
         Feedback feedback = new Feedback(patient.getUserID(), doctorId, rating, comment);
         boolean success;
-        
-        Feedback existing = feedbackService.getFeedback(patient.getUserID(), doctorId);
-        if (existing != null) {
-            success = feedbackService.updateFeedback(feedback);
-        } else {
+        try {
             success = feedbackService.addFeedback(feedback);
+        } catch (IllegalArgumentException | SecurityException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            return;
         }
 
         if (success) {

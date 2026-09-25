@@ -13,9 +13,7 @@ import javax.swing.JTextField;
 
 import auth.service.AuthenticationService;
 import shared.model.User;
-import audit.service.AuditService;
 import shared.service.ProfileService;
-import shared.validation.Validator;
 
 import java.awt.BorderLayout;
 import java.awt.GridBagConstraints;
@@ -30,7 +28,6 @@ import java.awt.Component;
  * The user ID and role are read-only; the password is changed separately.
  */
 public class ProfilePanel extends JDialog {
-    private final AuditService auditService = new AuditService();
     private final User user;
     private final JFrame parent;
 
@@ -115,25 +112,15 @@ public class ProfilePanel extends JDialog {
 
     private void onSave() {
         String fullName = fullNameField.getText().trim();
-        String username = usernameField.getText().trim(); // username can be any even if its duplicated
+        String username = usernameField.getText().trim();
         String phone = phoneField.getText().trim();
         String email = emailField.getText().trim();
         String gender = (String) genderCombo.getSelectedItem();
 
-        if (fullName.isEmpty() || username.isEmpty() || phone.isEmpty() || email.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "All fields are required.", "Error", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        if (!Validator.isValidPhone(phone)) {
-            JOptionPane.showMessageDialog(this, "Invalid phone number.", "Error", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        if (!Validator.isValidEmail(email)) {
-            JOptionPane.showMessageDialog(this, "Invalid email address.", "Error", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        if (profileService.emailBelongsToAnotherUser(user, email)) {
-            JOptionPane.showMessageDialog(this, "That email address is already used by another user.", "Error", JOptionPane.ERROR_MESSAGE);
+        try {
+            profileService.validateProfile(user, fullName, username, phone, email, gender);
+        } catch (IllegalArgumentException | SecurityException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
@@ -153,23 +140,26 @@ public class ProfilePanel extends JDialog {
         JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (result != JOptionPane.OK_OPTION) return;
 
-        Arrays.fill(userPassword.getPassword(), '0'); // Clear password field for security
-
-        if (!authService.matches((new String(userPassword.getPassword())), user.getPassword())) {
+        char[] typed = userPassword.getPassword();
+        boolean correct = authService.matches(new String(typed), user.getPassword());
+        Arrays.fill(typed, '0');
+        if (!correct) {
             JOptionPane.showMessageDialog(this, "Incorrect password. Changes not saved.", "Error", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
-        boolean saved = profileService.updateProfile(user, fullName, username, phone, email, gender);
-        if (saved) {
-            auditService.logActivity(user, "Updated profile details.");
-            if (parent instanceof BaseDashboard) {
-                ((BaseDashboard) parent).refreshHeader();
+        try {
+            if (profileService.updateProfile(user, fullName, username, phone, email, gender)) {
+                if (parent instanceof BaseDashboard) {
+                    ((BaseDashboard) parent).refreshHeader();
+                }
+                JOptionPane.showMessageDialog(this, "Profile updated successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+                dispose();
+            } else {
+                JOptionPane.showMessageDialog(this, "Update failed. Please try again.", "Error", JOptionPane.ERROR_MESSAGE);
             }
-            JOptionPane.showMessageDialog(this, "Profile updated successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
-            dispose();
-        } else {
-            JOptionPane.showMessageDialog(this, "Update failed. Please try again.", "Error", JOptionPane.ERROR_MESSAGE);
+        } catch (IllegalArgumentException | SecurityException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -193,24 +183,20 @@ public class ProfilePanel extends JDialog {
         String current = new String(currentField.getPassword());
         String newPwd = new String(newField.getPassword());
         String confirm = new String(confirmField.getPassword());
-        Arrays.fill(currentField.getPassword(), '0');
-        Arrays.fill(newField.getPassword(), '0');
-        Arrays.fill(confirmField.getPassword(), '0');
 
-        if (newPwd.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "New password cannot be empty.", "Error", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
         if (!newPwd.equals(confirm)) {
             JOptionPane.showMessageDialog(this, "New passwords do not match.", "Error", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
-        if (authService.changePassword(user, current, newPwd)) {
-            auditService.logActivity(user, "User changed their password.");
-            JOptionPane.showMessageDialog(this, "Password changed successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
-        } else {
-            JOptionPane.showMessageDialog(this, "Current password is incorrect.", "Error", JOptionPane.ERROR_MESSAGE);
+        try {
+            if (authService.changePassword(user, current, newPwd)) {
+                JOptionPane.showMessageDialog(this, "Password changed successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+            } else {
+                JOptionPane.showMessageDialog(this, "Current password is incorrect.", "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        } catch (IllegalArgumentException | SecurityException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 }

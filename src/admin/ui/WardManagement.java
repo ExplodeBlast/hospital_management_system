@@ -11,14 +11,12 @@ import javax.swing.JPanel;
 import javax.swing.JTextField;
 
 import admin.model.Ward;
-import admin.repository.WardsRepository;
-import common.constants.FileConstants;
-import shared.service.CreateNewID;
+import admin.service.WardService;
 import shared.ui.CrudTablePanel;
 import shared.ui.UiHelpers;
 
 public class WardManagement extends JPanel {
-    private final WardsRepository wardsRepository = new WardsRepository();
+    private final WardService wardService = new WardService();
     private final CrudTablePanel crudTablePanel;
 
     private final JTextField nameField = new JTextField();
@@ -40,7 +38,7 @@ public class WardManagement extends JPanel {
 
     private List<Object[]> loadRows() {
         List<Object[]> rows = new ArrayList<>();
-        for (Ward ward : wardsRepository.findAll()) {
+        for (Ward ward : wardService.getAllWards()) {
             rows.add(new Object[]{ward.getWardId(), ward.getName(), ward.getCapacity(), ward.getOccupancy()});
         }
         return rows;
@@ -68,51 +66,23 @@ public class WardManagement extends JPanel {
             int result = JOptionPane.showConfirmDialog(this, formPanel, "Add Ward", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (result != JOptionPane.OK_OPTION) break;
 
-            String name = nameField.getText().trim();
-            String capacityText = capacityField.getText().trim();
-            String occupancyText = occupancyField.getText().trim();
-
-            if (name.isEmpty() || capacityText.isEmpty() || occupancyText.isEmpty()) {
-                UiHelpers.error(this, "Invalid Input", "All fields must be filled.");
-                continue;
-            }
-
-            int capacity;
-            int occupancy;
             try {
-                capacity = Integer.parseInt(capacityText);
-                occupancy = Integer.parseInt(occupancyText);
-            } catch (NumberFormatException e) {
-                UiHelpers.error(this, "Invalid Number", "Capacity and occupancy must be whole numbers.");
-                continue;
-            }
-
-            if (capacity < 0 || occupancy < 0) {
-                UiHelpers.error(this, "Invalid Number", "Capacity and occupancy cannot be negative.");
-                continue;
-            }
-
-            if (occupancy > capacity) {
-                UiHelpers.error(this, "Invalid Input", "Occupancy cannot exceed capacity.");
-                continue;
-            }
-
-            synchronized (this) {
-                String newId = CreateNewID.newID(FileConstants.WARDS_FILE, "W");
-                Ward ward = new Ward(newId, name, capacity, occupancy);
-                if (!wardsRepository.addWard(ward)) {
-                    UiHelpers.error(this, "Add Failed", "Failed to add ward: " + newId);
+                if (wardService.addWard(nameField.getText(), capacityField.getText(), occupancyField.getText()) == null) {
+                    UiHelpers.error(this, "Add Failed", "Failed to save the ward.");
                     continue;
                 }
-                JOptionPane.showMessageDialog(this, "Ward added successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
-                crudTablePanel.refresh();
-                break;
+            } catch (IllegalArgumentException | SecurityException e) {
+                UiHelpers.error(this, "Invalid Input", e.getMessage());
+                continue;
             }
+            JOptionPane.showMessageDialog(this, "Ward added successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+            crudTablePanel.refresh();
+            break;
         }
     }
 
     private void editWard(String wardId) {
-        Ward wardToEdit = wardsRepository.findById(wardId);
+        Ward wardToEdit = wardService.getWard(wardId);
         // The table is only reloaded on refresh, so the selected row may name a
         // ward that has since been removed from the file.
         if (wardToEdit == null) {
@@ -129,48 +99,15 @@ public class WardManagement extends JPanel {
             int result = JOptionPane.showConfirmDialog(this, formPanel, "Edit Ward", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (result != JOptionPane.OK_OPTION) break;
 
-            String name = nameField.getText().trim();
-            String capacityText = capacityField.getText().trim();
-            String occupancyText = occupancyField.getText().trim();
-
-            if (name.isEmpty() || capacityText.isEmpty() || occupancyText.isEmpty()) {
-                UiHelpers.error(this, "Invalid Input", "All fields must be filled.");
-                continue;
-            }
-
-            int capacity;
-            int occupancy;
             try {
-                capacity = Integer.parseInt(capacityText);
-                occupancy = Integer.parseInt(occupancyText);
-            } catch (NumberFormatException e) {
-                UiHelpers.error(this, "Invalid Number", "Capacity and occupancy must be whole numbers.");
+                if (!wardService.updateWard(wardId, nameField.getText(), capacityField.getText(), occupancyField.getText())) {
+                    UiHelpers.error(this, "Update Failed", "Failed to update ward: " + wardId);
+                    crudTablePanel.refresh();
+                    return;
+                }
+            } catch (IllegalArgumentException | SecurityException e) {
+                UiHelpers.error(this, "Invalid Input", e.getMessage());
                 continue;
-            }
-
-            if (capacity < 0 || occupancy < 0) {
-                UiHelpers.error(this, "Invalid Number", "Capacity and occupancy cannot be negative.");
-                continue;
-            }
-
-            if (occupancy > capacity) {
-                UiHelpers.error(this, "Invalid Input", "Occupancy cannot exceed capacity.");
-                continue;
-            }
-
-            if (name.equals(wardToEdit.getName()) && capacity == wardToEdit.getCapacity() && occupancy == wardToEdit.getOccupancy()) {
-                UiHelpers.error(this, "No Changes", "No changes were made to the ward.");
-                continue;
-            }
-
-            wardToEdit.setName(name);
-            wardToEdit.setCapacity(capacity);
-            wardToEdit.setOccupancy(occupancy);
-
-            if (!wardsRepository.updateWard(wardToEdit)) {
-                UiHelpers.error(this, "Update Failed", "Failed to update ward: " + wardId);
-                crudTablePanel.refresh();
-                return;
             }
             JOptionPane.showMessageDialog(this, "Ward updated successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
             crudTablePanel.refresh();
@@ -179,12 +116,12 @@ public class WardManagement extends JPanel {
     }
 
     private void deleteWards(String[] wardIds) {
-        for (String id : wardIds) {
-            if (!wardsRepository.deleteWard(id)) {
-                UiHelpers.error(this, "Delete Failed", "Failed to delete ward: " + id);
-                crudTablePanel.refresh(); // earlier ones are already gone - do not leave them on screen
-                return;
+        try {
+            if (!wardService.deleteWards(wardIds)) {
+                UiHelpers.error(this, "Delete Failed", "Some wards could not be deleted.");
             }
+        } catch (IllegalArgumentException | SecurityException e) {
+            UiHelpers.error(this, "Cannot Delete", e.getMessage());
         }
         crudTablePanel.refresh();
     }

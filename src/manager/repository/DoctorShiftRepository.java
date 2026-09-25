@@ -59,11 +59,13 @@ public class DoctorShiftRepository {
      * Returns true if the shift existed and was replaced.
      */
     public boolean update(DoctorShift updated) {
-        DoctorShift existing = findById(updated.getShiftId());
-        if (existing == null) {
-            return false;
+        for (String line : FileManager.readLines(filePath)) {
+            DoctorShift existing = DoctorShift.fromLine(line);
+            if (existing != null && existing.getShiftId().equals(updated.getShiftId())) {
+                return FileManager.editLine(filePath, line, updated.toLine());
+            }
         }
-        return FileManager.editLine(filePath, existing.toLine(), updated.toLine());
+        return false;
     }
 
     /**
@@ -72,10 +74,12 @@ public class DoctorShiftRepository {
      * Returns true if a record was actually removed.
      */
     public boolean delete(String shiftID) {
-        DoctorShift existing = findById(shiftID);
-        if (existing == null) {
-            return false;
+        for (String line : FileManager.readLines(filePath)) {
+            DoctorShift existing = DoctorShift.fromLine(line);
+            if (existing != null && existing.getShiftId().equals(shiftID)) {
+                return FileManager.deleteLine(filePath, line);
+            }
         }
-        return FileManager.deleteLine(filePath, existing.toLine());
+        return false;
     }
 }

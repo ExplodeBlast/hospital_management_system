@@ -7,8 +7,12 @@ import admin.repository.InsuranceRepository;
 import billing.model.Billing;
 import billing.repository.BillingRepository;
 import common.constants.FileConstants;
+import common.session.SessionManager;
+import shared.model.User;
+import shared.repository.UserRepository;
 import shared.service.CreateNewID;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -20,6 +24,11 @@ public class BillingService {
     private final BillingRepository repository;
     private final ConsultationRateRepository rateRepository = new ConsultationRateRepository();
     private final InsuranceRepository insuranceRepository = new InsuranceRepository();
+    private final UserRepository userRepository = new UserRepository();
+
+    public BillingService() {
+        this(new BillingRepository());
+    }
 
     public BillingService(BillingRepository repository) {
         if (repository == null) {
@@ -43,6 +52,14 @@ public class BillingService {
      * @throws IllegalArgumentException if the insurance ID is not a known plan.
      */
     public Billing createBill(String patientId, String doctorId, String insuranceId) {
+        User doctor = SessionManager.requireRole("DOCTOR");
+        if (!doctor.getUserID().equals(doctorId)) {
+            throw new SecurityException("You can only bill for your own consultations.");
+        }
+        User patient = patientId == null ? null : userRepository.findById(patientId);
+        if (patient == null || !patient.getRole().equals("PATIENT")) {
+            throw new IllegalArgumentException("Patient " + patientId + " does not exist.");
+        }
         ConsultationRate rate = rateRepository.findByDoctorId(doctorId);
         if (rate == null) {
             throw new IllegalStateException(
@@ -61,7 +78,7 @@ public class BillingService {
         }
 
         String billId = CreateNewID.newID(FileConstants.BILLING_FILE, "B");
-        Billing bill = new Billing(billId, patientId, fee, deduction, fee - deduction);
+        Billing bill = new Billing(billId, patientId, fee, deduction, fee - deduction, doctorId);
         repository.add(bill);
         return bill;
     }
@@ -71,6 +88,14 @@ public class BillingService {
      * could not be saved.
      */
     public void deleteBill(String billId) {
+        User doctor = SessionManager.requireRole("DOCTOR");
+        Billing bill = repository.findById(billId);
+        if (bill == null) {
+            throw new IllegalArgumentException("Bill " + billId + " was not found.");
+        }
+        if (!doctor.getUserID().equals(bill.getDoctorId())) {
+            throw new SecurityException("You can only delete bills you created.");
+        }
         repository.delete(billId);
     }
 
@@ -85,13 +110,29 @@ public class BillingService {
      * Returns all billing records.
      */
     public List<Billing> getAllBillings() {
+        SessionManager.requireRole("MANAGER", "ADMIN");
         return repository.getAll();
+    }
+
+    public List<Billing> getBillsForPatient(String patientId) {
+        User current = SessionManager.requireRole("PATIENT", "MANAGER", "ADMIN");
+        if (current.getRole().equals("PATIENT") && !current.getUserID().equals(patientId)) {
+            throw new SecurityException("You can only view your own bills.");
+        }
+        List<Billing> bills = new ArrayList<>();
+        for (Billing billing : repository.getAll()) {
+            if (billing.getPatientId().equals(patientId)) {
+                bills.add(billing);
+            }
+        }
+        return bills;
     }
 
     /**
      * Finds a billing record by ID.
      */
     public Billing getBillingById(String billId) {
+        SessionManager.requireRole("MANAGER", "ADMIN");
         return repository.findById(billId);
     }
 
@@ -99,6 +140,7 @@ public class BillingService {
      * Calculates total consultation fees.
      */
     public double getTotalConsultationFees() {
+        SessionManager.requireRole("MANAGER", "ADMIN");
         double total = 0.0;
 
         for (Billing billing : repository.getAll()) {
@@ -112,6 +154,7 @@ public class BillingService {
      * Calculates total insurance deductions.
      */
     public double getTotalInsuranceDeduction() {
+        SessionManager.requireRole("MANAGER", "ADMIN");
         double total = 0.0;
 
         for (Billing billing : repository.getAll()) {
@@ -122,10 +165,11 @@ public class BillingService {
     }
 
     /**
-     * Calculates total revenue based on the final amount
+     * Calculates total final amount
      * actually paid by patients.
      */
-    public double getTotalRevenue() {
+    public double getTotalPatientPaid() {
+        SessionManager.requireRole("MANAGER", "ADMIN");
         double total = 0.0;
 
         for (Billing billing : repository.getAll()) {
@@ -135,10 +179,15 @@ public class BillingService {
         return total;
     }
 
+    public double getTotalRevenue() {
+        return getTotalConsultationFees();
+    }
+
     /**
      * Returns the total number of bills.
      */
     public int getTotalBillCount() {
+        SessionManager.requireRole("MANAGER", "ADMIN");
         return repository.getAll().size();
     }
 }

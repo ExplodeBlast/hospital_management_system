@@ -3,6 +3,7 @@ package manager.ui;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -10,11 +11,10 @@ import shared.ui.BaseDashboard;
 import shared.model.User;
 
 import manager.model.DoctorShift;
-import manager.repository.DoctorShiftRepository;
 import manager.service.DoctorShiftService;
 
 import admin.ui.DepartmentManagement;
-import billing.repository.BillingRepository;
+import billing.model.Billing;
 import billing.service.BillingService;
 
 import report.DepartmentStatistic;
@@ -24,34 +24,28 @@ import report.ReportService;
 
 public class ManagerDashboard extends BaseDashboard {
 
-    private final DoctorShiftRepository shiftRepository;
-    private final BillingRepository billingRepository;
-
-    private final DoctorShiftService shiftService;
-    private final BillingService billingService;
-    private final ReportService reportService;
+    private final DoctorShiftService shiftService = new DoctorShiftService();
+    private final BillingService billingService = new BillingService();
+    private final ReportService reportService = new ReportService();
 
     // Doctor Shifts page components
     private JTable shiftTable;
     private DefaultTableModel shiftTableModel;
-    private JTextField doctorIdField;
+    private JLabel shiftMessageLabel;
+    private JComboBox<String> doctorCombo;
+    private List<User> myDoctors = new ArrayList<>();
+    private List<DoctorShift> shownShifts = new ArrayList<>();
     private DatePickerField datePickerField;
     private TimePickerField startTimePicker;
     private TimePickerField endTimePicker;
+    private JButton updateButton;
     private String selectedShiftID; // null when no row is selected (add mode)
 
     public ManagerDashboard(User user) {
         super(user);
 
-        this.shiftRepository = new DoctorShiftRepository();
-        this.billingRepository = new BillingRepository();
-
-        this.shiftService = new DoctorShiftService(shiftRepository);
-        this.billingService = new BillingService(billingRepository);
-        this.reportService = new ReportService(billingRepository, shiftRepository);
-
         addHomePage("Home", buildHomePage());
-        addPage("Departments", new DepartmentManagement());
+        addPage("Departments", buildDepartmentsPage());
         addPage("Doctor Shifts", buildDoctorShiftPage());
         addPage("Revenue", buildRevenuePage());
         addPage("Reports", buildReportsPage());
@@ -65,6 +59,32 @@ public class ManagerDashboard extends BaseDashboard {
         JButton backButton = new JButton("\u2190 Back");
         backButton.addActionListener(e -> showPage("Home"));
         return backButton;
+    }
+
+    private JLabel createMessageLabel() {
+        JLabel label = new JLabel(" ");
+        label.setForeground(new Color(180, 0, 0));
+        return label;
+    }
+
+    private void showError(String title, RuntimeException ex) {
+        String message = ex.getMessage();
+        if (message == null || message.trim().isEmpty()) {
+            message = "Something went wrong. Please try again.";
+        }
+        JOptionPane.showMessageDialog(this, message, title, JOptionPane.ERROR_MESSAGE);
+    }
+
+    private JPanel buildDepartmentsPage() {
+        try {
+            return new DepartmentManagement();
+        } catch (RuntimeException ex) {
+            JPanel page = new JPanel(new BorderLayout());
+            JLabel message = createMessageLabel();
+            message.setText("Could not load departments: " + ex.getMessage());
+            page.add(message, BorderLayout.NORTH);
+            return page;
+        }
     }
 
     // ---------- Home page ----------
@@ -125,6 +145,8 @@ public class ManagerDashboard extends BaseDashboard {
         JPanel page = new JPanel(new BorderLayout(10, 10));
         page.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
+        shiftMessageLabel = createMessageLabel();
+        page.add(shiftMessageLabel, BorderLayout.NORTH);
         page.add(buildShiftTablePanel(), BorderLayout.CENTER);
 
         JPanel southWrapper = new JPanel(new BorderLayout());
@@ -144,7 +166,7 @@ public class ManagerDashboard extends BaseDashboard {
         JPanel panel = new JPanel(new BorderLayout());
         panel.setBorder(BorderFactory.createTitledBorder("Doctor Shift Roster"));
 
-        String[] columns = {"Shift ID", "Doctor ID", "Date", "Start", "End"};
+        String[] columns = {"Shift ID", "Doctor", "Date", "Start", "End"};
         shiftTableModel = new DefaultTableModel(columns, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -171,16 +193,16 @@ public class ManagerDashboard extends BaseDashboard {
         gbc.insets = new Insets(4, 4, 4, 4);
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
-        doctorIdField = new JTextField(10);
+        doctorCombo = new JComboBox<>();
         datePickerField = new DatePickerField();
         startTimePicker = new TimePickerField();
         endTimePicker = new TimePickerField();
 
-        // Row 0: Doctor ID, Date
+        // Row 0: Doctor, Date
         gbc.gridx = 0; gbc.gridy = 0;
-        formPanel.add(new JLabel("Doctor ID:"), gbc);
+        formPanel.add(new JLabel("Doctor:"), gbc);
         gbc.gridx = 1;
-        formPanel.add(doctorIdField, gbc);
+        formPanel.add(doctorCombo, gbc);
         gbc.gridx = 2;
         formPanel.add(new JLabel("Date:"), gbc);
         gbc.gridx = 3;
@@ -198,7 +220,7 @@ public class ManagerDashboard extends BaseDashboard {
 
         // Row 2: Buttons
         JButton addButton = new JButton("Add Shift");
-        JButton updateButton = new JButton("Update Selected");
+        updateButton = new JButton("Update Selected");
         JButton deleteButton = new JButton("Delete Selected");
         JButton clearButton = new JButton("Clear Form");
 
@@ -223,16 +245,49 @@ public class ManagerDashboard extends BaseDashboard {
 
     private void refreshShiftTable() {
         shiftTableModel.setRowCount(0);
-        List<DoctorShift> shifts = shiftService.getAllShifts();
-        for (DoctorShift shift : shifts) {
+        doctorCombo.removeAllItems();
+        try {
+            myDoctors = shiftService.getDoctorsForManager();
+            shownShifts = shiftService.getAllShifts();
+        } catch (RuntimeException ex) {
+            myDoctors = new ArrayList<>();
+            shownShifts = new ArrayList<>();
+            shiftMessageLabel.setText("Could not load shifts: " + ex.getMessage());
+            return;
+        }
+
+        for (User doctor : myDoctors) {
+            doctorCombo.addItem(doctorLabel(doctor.getUserID()));
+        }
+        for (DoctorShift shift : shownShifts) {
             shiftTableModel.addRow(new Object[]{
                     shift.getShiftId(),
-                    shift.getDoctorId(),
+                    doctorLabel(shift.getDoctorId()),
                     shift.getDay(),
                     shift.getStartTime(),
                     shift.getEndTime()
             });
         }
+
+        if (myDoctors.isEmpty()) {
+            shiftMessageLabel.setText("You have no doctors assigned to you yet. Ask an Admin to assign doctors before adding shifts.");
+        } else {
+            shiftMessageLabel.setText(" ");
+        }
+    }
+
+    private String doctorLabel(String doctorId) {
+        for (User doctor : myDoctors) {
+            if (doctor.getUserID().equals(doctorId)) {
+                return doctor.getFullName() + " (" + doctorId + ")";
+            }
+        }
+        return doctorId;
+    }
+
+    private String selectedDoctorId() {
+        int index = doctorCombo.getSelectedIndex();
+        return index < 0 ? null : myDoctors.get(index).getUserID();
     }
 
     private void loadSelectedRowIntoForm() {
@@ -240,16 +295,32 @@ public class ManagerDashboard extends BaseDashboard {
         if (row == -1) {
             return;
         }
-        selectedShiftID = (String) shiftTableModel.getValueAt(row, 0);
-        doctorIdField.setText((String) shiftTableModel.getValueAt(row, 1));
-        datePickerField.setDateFromString((String) shiftTableModel.getValueAt(row, 2));
-        startTimePicker.setTimeString((String) shiftTableModel.getValueAt(row, 3));
-        endTimePicker.setTimeString((String) shiftTableModel.getValueAt(row, 4));
+        DoctorShift shift = shownShifts.get(row);
+        selectedShiftID = shift.getShiftId();
+        int doctorIndex = -1;
+        for (int i = 0; i < myDoctors.size(); i++) {
+            if (myDoctors.get(i).getUserID().equals(shift.getDoctorId())) {
+                doctorIndex = i;
+            }
+        }
+        doctorCombo.setSelectedIndex(doctorIndex);
+        updateButton.setEnabled(doctorIndex >= 0);
+        datePickerField.setDateFromString(shift.getDay());
+        startTimePicker.setTimeString(shift.getStartTime());
+        endTimePicker.setTimeString(shift.getEndTime());
+        if (doctorIndex < 0) {
+            JOptionPane.showMessageDialog(this, "Doctor " + shift.getDoctorId()
+                    + " is not in your doctor list, so this shift cannot be updated. You can still delete it.",
+                    "Doctor Not Available", JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     private void clearForm() {
         selectedShiftID = null;
-        doctorIdField.setText("");
+        updateButton.setEnabled(true);
+        if (doctorCombo.getItemCount() > 0) {
+            doctorCombo.setSelectedIndex(0);
+        }
         datePickerField.setDate(new Date());
         startTimePicker.setSelectedIndex(0);
         endTimePicker.setSelectedIndex(0);
@@ -261,7 +332,7 @@ public class ManagerDashboard extends BaseDashboard {
     private void handleAddShift() {
         try {
             shiftService.createShift(
-                    doctorIdField.getText().trim(),
+                    selectedDoctorId(),
                     datePickerField.getDateString(),
                     startTimePicker.getTimeString(),
                     endTimePicker.getTimeString()
@@ -269,8 +340,8 @@ public class ManagerDashboard extends BaseDashboard {
             refreshShiftTable();
             clearForm();
             JOptionPane.showMessageDialog(this, "Shift added.");
-        } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Invalid Shift", JOptionPane.ERROR_MESSAGE);
+        } catch (RuntimeException ex) {
+            showError("Invalid Shift", ex);
         }
     }
 
@@ -282,7 +353,7 @@ public class ManagerDashboard extends BaseDashboard {
         try {
             shiftService.updateShift(
                     selectedShiftID,
-                    doctorIdField.getText().trim(),
+                    selectedDoctorId(),
                     datePickerField.getDateString(),
                     startTimePicker.getTimeString(),
                     endTimePicker.getTimeString()
@@ -290,8 +361,8 @@ public class ManagerDashboard extends BaseDashboard {
             refreshShiftTable();
             clearForm();
             JOptionPane.showMessageDialog(this, "Shift updated.");
-        } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Invalid Shift", JOptionPane.ERROR_MESSAGE);
+        } catch (RuntimeException ex) {
+            showError("Invalid Shift", ex);
         }
     }
 
@@ -309,8 +380,8 @@ public class ManagerDashboard extends BaseDashboard {
             shiftService.deleteShift(selectedShiftID);
             refreshShiftTable();
             clearForm();
-        } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Delete Failed", JOptionPane.ERROR_MESSAGE);
+        } catch (RuntimeException ex) {
+            showError("Delete Failed", ex);
         }
     }
 
@@ -322,10 +393,21 @@ public class ManagerDashboard extends BaseDashboard {
 
         JLabel title = new JLabel("Revenue Report");
         title.setFont(new Font("Arial", Font.BOLD, 24));
-        panel.add(title, BorderLayout.NORTH);
+        JLabel message = createMessageLabel();
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(title, BorderLayout.NORTH);
+        top.add(message, BorderLayout.SOUTH);
+        panel.add(top, BorderLayout.NORTH);
 
         DefaultTableModel revenueModel = createReportTableModel("Item", "Amount");
-        panel.add(new JScrollPane(new JTable(revenueModel)), BorderLayout.CENTER);
+        DefaultTableModel billsModel = createReportTableModel("Bill ID", "Patient ID", "Consultation Fee",
+                "Paid by Insurance", "Paid by Patient");
+
+        JPanel revenuePanel = new JPanel();
+        revenuePanel.setLayout(new BoxLayout(revenuePanel, BoxLayout.Y_AXIS));
+        addReportSection(revenuePanel, "Summary", revenueModel);
+        addReportSection(revenuePanel, "Bills", billsModel);
+        panel.add(new JScrollPane(revenuePanel), BorderLayout.CENTER);
 
         JPanel bottomPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         JButton refreshButton = new JButton("Refresh");
@@ -335,10 +417,24 @@ public class ManagerDashboard extends BaseDashboard {
 
         Runnable refreshRevenue = () -> {
             revenueModel.setRowCount(0);
-            revenueModel.addRow(new Object[]{"Total Bills", billingService.getTotalBillCount()});
-            revenueModel.addRow(new Object[]{"Total Consultation Fees", money(billingService.getTotalConsultationFees())});
-            revenueModel.addRow(new Object[]{"Total Insurance Deduction", money(billingService.getTotalInsuranceDeduction())});
-            revenueModel.addRow(new Object[]{"Total Revenue", money(billingService.getTotalRevenue())});
+            billsModel.setRowCount(0);
+            try {
+                List<Billing> bills = billingService.getAllBillings();
+                revenueModel.addRow(new Object[]{"Total Bills", bills.size()});
+                revenueModel.addRow(new Object[]{"Revenue (consultation fees billed)", money(billingService.getTotalRevenue())});
+                revenueModel.addRow(new Object[]{"  Paid by insurance", money(billingService.getTotalInsuranceDeduction())});
+                revenueModel.addRow(new Object[]{"  Paid by patients", money(billingService.getTotalPatientPaid())});
+
+                for (Billing bill : bills) {
+                    billsModel.addRow(new Object[]{bill.getBillId(), bill.getPatientId(), money(bill.getConsultFee()),
+                            money(bill.getInsuranceDeduction()), money(bill.getFinalAmount())});
+                }
+                message.setText(" ");
+            } catch (RuntimeException ex) {
+                revenueModel.setRowCount(0);
+                billsModel.setRowCount(0);
+                message.setText("Could not load revenue: " + ex.getMessage());
+            }
         };
 
         refreshButton.addActionListener(e -> refreshRevenue.run());
@@ -355,12 +451,16 @@ public class ManagerDashboard extends BaseDashboard {
 
         JLabel title = new JLabel("Hospital Reports");
         title.setFont(new Font("Arial", Font.BOLD, 24));
-        panel.add(title, BorderLayout.NORTH);
+        JLabel message = createMessageLabel();
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(title, BorderLayout.NORTH);
+        top.add(message, BorderLayout.SOUTH);
+        panel.add(top, BorderLayout.NORTH);
 
         // One table per section, stacked top to bottom
         DefaultTableModel summaryModel = createReportTableModel("Metric", "Value");
         DefaultTableModel ratingsModel = createReportTableModel("Doctor ID", "Doctor", "Ratings", "Average Rating");
-        DefaultTableModel departmentModel = createReportTableModel("Department", "Doctors", "Appointments");
+        DefaultTableModel departmentModel = createReportTableModel("Department", "Doctors", "Appointments (not cancelled)");
 
         JPanel reportPanel = new JPanel();
         reportPanel.setLayout(new BoxLayout(reportPanel, BoxLayout.Y_AXIS));
@@ -376,29 +476,40 @@ public class ManagerDashboard extends BaseDashboard {
         panel.add(bottomPanel, BorderLayout.SOUTH);
 
         Runnable refreshReport = () -> {
-            HospitalReport report = reportService.generateReport();
-
             summaryModel.setRowCount(0);
-            summaryModel.addRow(new Object[]{"Total Patients", report.getTotalPatients()});
-            summaryModel.addRow(new Object[]{"Total Doctors", report.getTotalDoctors()});
-            summaryModel.addRow(new Object[]{"Total Appointments", report.getTotalAppointments()});
-            summaryModel.addRow(new Object[]{"Total Doctor Shifts", report.getTotalDoctorShifts()});
-            summaryModel.addRow(new Object[]{"Average Doctor Rating", String.format("%.1f / 5", report.getAverageDoctorRating())});
-            summaryModel.addRow(new Object[]{"Total Bills", report.getTotalBills()});
-            summaryModel.addRow(new Object[]{"Consultation Fees", money(report.getTotalConsultationFees())});
-            summaryModel.addRow(new Object[]{"Insurance Deduction", money(report.getTotalInsuranceDeduction())});
-            summaryModel.addRow(new Object[]{"Total Revenue", money(report.getTotalRevenue())});
-
             ratingsModel.setRowCount(0);
-            for (DoctorRating rating : reportService.getDoctorRatings()) {
-                ratingsModel.addRow(new Object[]{rating.getDoctorId(), rating.getDoctorName(),
-                        rating.getRatingCount(), String.format("%.1f", rating.getAverageRating())});
-            }
-
             departmentModel.setRowCount(0);
-            for (DepartmentStatistic statistic : reportService.getDepartmentStatistics()) {
-                departmentModel.addRow(new Object[]{statistic.getDepartmentName(),
-                        statistic.getDoctorCount(), statistic.getAppointmentCount()});
+            try {
+                HospitalReport report = reportService.generateReport();
+
+                summaryModel.addRow(new Object[]{"Total Patients", report.getTotalPatients()});
+                summaryModel.addRow(new Object[]{"Total Doctors", report.getTotalDoctors()});
+                summaryModel.addRow(new Object[]{"Total Appointments (not cancelled)", report.getTotalAppointments()});
+                summaryModel.addRow(new Object[]{"Total Doctor Shifts", report.getTotalDoctorShifts()});
+                summaryModel.addRow(new Object[]{"Average Doctor Rating", String.format("%.1f / 5", report.getAverageDoctorRating())});
+                summaryModel.addRow(new Object[]{"Total Bills", report.getTotalBills()});
+                summaryModel.addRow(new Object[]{"Revenue (consultation fees billed)", money(report.getTotalRevenue())});
+                summaryModel.addRow(new Object[]{"  Paid by insurance", money(report.getTotalInsurancePaid())});
+                summaryModel.addRow(new Object[]{"  Paid by patients", money(report.getTotalPatientPaid())});
+
+                for (DoctorRating rating : reportService.getDoctorRatings()) {
+                    ratingsModel.addRow(new Object[]{rating.getDoctorId(), rating.getDoctorName(),
+                            rating.getRatingCount(), String.format("%.1f", rating.getAverageRating())});
+                }
+
+                for (DepartmentStatistic statistic : reportService.getDepartmentStatistics()) {
+                    departmentModel.addRow(new Object[]{statistic.getDepartmentName(),
+                            statistic.getDoctorCount(), statistic.getAppointmentCount()});
+                }
+                DepartmentStatistic total = reportService.getAllDepartmentsTotal();
+                departmentModel.addRow(new Object[]{total.getDepartmentName(),
+                        total.getDoctorCount(), total.getAppointmentCount()});
+                message.setText(" ");
+            } catch (RuntimeException ex) {
+                summaryModel.setRowCount(0);
+                ratingsModel.setRowCount(0);
+                departmentModel.setRowCount(0);
+                message.setText("Could not load the report: " + ex.getMessage());
             }
         };
 

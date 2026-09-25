@@ -3,10 +3,8 @@ package admin.ui;
 import java.awt.BorderLayout;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import javax.swing.BoxLayout;
 import javax.swing.JComboBox;
@@ -16,12 +14,11 @@ import javax.swing.JPanel;
 import javax.swing.JTextField;
 
 import admin.model.ConsultationRate;
-import admin.repository.ConsultationRateRepository;
+import admin.service.ConsultationRateService;
+import admin.service.UserService;
 import shared.model.User;
-import shared.repository.UserRepository;
 import shared.ui.CrudTablePanel;
 import shared.ui.UiHelpers;
-import shared.validation.Validator;
 
 /**
  * Assigns and edits how much each doctor charges per consultation.
@@ -29,8 +26,8 @@ import shared.validation.Validator;
  * who don't have a rate yet instead of creating a brand new record.
  */
 public class ConsultationRateManagement extends JPanel {
-    private final ConsultationRateRepository consultationRateRepository = new ConsultationRateRepository();
-    private final UserRepository userRepository = new UserRepository();
+    private final ConsultationRateService rateService = new ConsultationRateService();
+    private final UserService userService = new UserService();
     private final CrudTablePanel crudTablePanel;
 
     private final JComboBox<String> doctorComboBox = new JComboBox<>();
@@ -54,12 +51,12 @@ public class ConsultationRateManagement extends JPanel {
         // Names are looked up from one pass over users.txt - calling findById
         // per row would re-read and re-parse the whole file for every rate.
         Map<String, User> doctorsById = new HashMap<>();
-        for (User user : userRepository.findAll()) {
+        for (User user : userService.getAllUsers()) {
             doctorsById.put(user.getUserID(), user);
         }
 
         List<Object[]> rows = new ArrayList<>();
-        for (ConsultationRate rate : consultationRateRepository.findAll()) {
+        for (ConsultationRate rate : rateService.getAllRates()) {
             User doctor = doctorsById.get(rate.getDoctorId());
             rows.add(new Object[]{
                 rate.getDoctorId(),
@@ -81,17 +78,7 @@ public class ConsultationRateManagement extends JPanel {
     }
 
     private void addConsultationRatePanel() {
-        Set<String> doctorsWithARate = new HashSet<>();
-        for (ConsultationRate rate : consultationRateRepository.findAll()) {
-            doctorsWithARate.add(rate.getDoctorId());
-        }
-
-        doctorChoices = new ArrayList<>();
-        for (User doctor : userRepository.findByRole("DOCTOR")) {
-            if (!doctorsWithARate.contains(doctor.getUserID())) {
-                doctorChoices.add(doctor);
-            }
-        }
+        doctorChoices = rateService.getDoctorsWithoutRate();
 
         if (doctorChoices.isEmpty()) {
             UiHelpers.error(this, "No Doctors Available", "Every doctor already has a consultation rate.");
@@ -111,35 +98,24 @@ public class ConsultationRateManagement extends JPanel {
             if (result != JOptionPane.OK_OPTION) break;
 
             int doctorIndex = doctorComboBox.getSelectedIndex();
-            String amountText = amountField.getText().trim();
-
-            if (doctorIndex < 0 || amountText.isEmpty()) {
-                UiHelpers.error(this, "Invalid Input", "All fields must be filled.");
-                continue;
-            }
-
-            if (!Validator.isValidPositiveNumber(amountText)) {
-                UiHelpers.error(this, "Invalid Number", "Amount must be a number of zero or more.");
-                continue;
-            }
-
-            String doctorId = doctorChoices.get(doctorIndex).getUserID();
-
-            synchronized (this) {
-                ConsultationRate rate = new ConsultationRate(doctorId, Double.parseDouble(amountText));
-                if (!consultationRateRepository.add(rate)) {
+            String doctorId = doctorIndex < 0 ? null : doctorChoices.get(doctorIndex).getUserID();
+            try {
+                if (!rateService.addRate(doctorId, amountField.getText())) {
                     UiHelpers.error(this, "Add Failed", "Failed to add consultation rate for: " + doctorId);
                     continue;
                 }
-                JOptionPane.showMessageDialog(this, "Consultation rate added successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
-                crudTablePanel.refresh();
-                break;
+            } catch (IllegalArgumentException | SecurityException e) {
+                UiHelpers.error(this, "Invalid Input", e.getMessage());
+                continue;
             }
+            JOptionPane.showMessageDialog(this, "Consultation rate added successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+            crudTablePanel.refresh();
+            break;
         }
     }
 
     private void editConsultationRate(String doctorId) {
-        ConsultationRate rateToEdit = consultationRateRepository.findByDoctorId(doctorId);
+        ConsultationRate rateToEdit = rateService.getRate(doctorId);
         // The table is only reloaded on refresh, so the selected row may name a
         // doctor whose rate has since been removed from the file.
         if (rateToEdit == null) {
@@ -147,7 +123,7 @@ public class ConsultationRateManagement extends JPanel {
             crudTablePanel.refresh();
             return;
         }
-        User doctor = userRepository.findById(doctorId);
+        User doctor = userService.getUser(doctorId);
 
         doctorComboBox.removeAllItems();
         doctorComboBox.addItem(doctorId + (doctor != null ? " - " + doctor.getFullName() : ""));
@@ -159,29 +135,15 @@ public class ConsultationRateManagement extends JPanel {
             int result = JOptionPane.showConfirmDialog(this, formPanel, "Edit Consultation Rate", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (result != JOptionPane.OK_OPTION) break;
 
-            String amountText = amountField.getText().trim();
-
-            if (amountText.isEmpty()) {
-                UiHelpers.error(this, "Invalid Input", "Amount must be filled.");
+            try {
+                if (!rateService.updateRate(doctorId, amountField.getText())) {
+                    UiHelpers.error(this, "Update Failed", "Failed to update consultation rate for: " + doctorId);
+                    crudTablePanel.refresh();
+                    return;
+                }
+            } catch (IllegalArgumentException | SecurityException e) {
+                UiHelpers.error(this, "Invalid Input", e.getMessage());
                 continue;
-            }
-
-            if (!Validator.isValidPositiveNumber(amountText)) {
-                UiHelpers.error(this, "Invalid Number", "Amount must be a number of zero or more.");
-                continue;
-            }
-
-            double amount = Double.parseDouble(amountText);
-            if (amount == rateToEdit.getAmount()) {
-                UiHelpers.error(this, "No Changes", "No changes were made to the consultation rate.");
-                continue;
-            }
-
-            rateToEdit.setAmount(amount);
-            if (!consultationRateRepository.update(rateToEdit)) {
-                UiHelpers.error(this, "Update Failed", "Failed to update consultation rate for: " + doctorId);
-                crudTablePanel.refresh();
-                return;
             }
             JOptionPane.showMessageDialog(this, "Consultation rate updated successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
             crudTablePanel.refresh();
@@ -190,12 +152,12 @@ public class ConsultationRateManagement extends JPanel {
     }
 
     private void deleteConsultationRates(String[] doctorIds) {
-        for (String id : doctorIds) {
-            if (!consultationRateRepository.delete(id)) {
-                UiHelpers.error(this, "Delete Failed", "Failed to delete consultation rate for: " + id);
-                crudTablePanel.refresh(); // earlier ones are already gone - do not leave them on screen
-                return;
+        try {
+            if (!rateService.deleteRates(doctorIds)) {
+                UiHelpers.error(this, "Delete Failed", "Some consultation rates could not be deleted.");
             }
+        } catch (IllegalArgumentException | SecurityException e) {
+            UiHelpers.error(this, "Cannot Delete", e.getMessage());
         }
         crudTablePanel.refresh();
     }
