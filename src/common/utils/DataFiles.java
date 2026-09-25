@@ -10,7 +10,9 @@ import java.util.Map;
 import admin.model.AdminStaff;
 import admin.model.ConsultationRate;
 import admin.model.Department;
+import admin.model.DoctorManagerAssignment;
 import admin.model.Insurance;
+import admin.model.Facility;
 import admin.model.Ward;
 import appointment.model.Appointment;
 import audit.model.Audit;
@@ -23,6 +25,7 @@ import notification.model.Notification;
 import patient.model.Feedback;
 import prescription.model.Prescription;
 import shared.model.User;
+import shared.service.CreateNewID;
 import shared.validation.ColumnValidator;
 
 /**
@@ -46,6 +49,7 @@ public class DataFiles {
         SCHEMAS.put(FileConstants.PRESCRIPTIONS_FILE, Prescription.getColumns());
         SCHEMAS.put(FileConstants.DEPARTMENTS_FILE, Department.getColumns());
         SCHEMAS.put(FileConstants.WARDS_FILE, Ward.getColumns());
+        SCHEMAS.put(FileConstants.FACILITIES_FILE, Facility.getColumns());
         SCHEMAS.put(FileConstants.FEEDBACK_FILE, Feedback.getColumns());
         SCHEMAS.put(FileConstants.BILLING_FILE, Billing.getColumns());
         SCHEMAS.put(FileConstants.DOCTOR_SHIFTS_FILE, DoctorShift.getColumns());
@@ -53,6 +57,8 @@ public class DataFiles {
         SCHEMAS.put(FileConstants.INSURANCE_FILE, Insurance.getColumns());
         SCHEMAS.put(FileConstants.NOTIFICATIONS_FILE, Notification.getColumns());
         SCHEMAS.put(FileConstants.ACTIVITY_LOG_FILE, Audit.getColumns());
+        SCHEMAS.put(FileConstants.DOCTOR_MANAGERS_FILE, DoctorManagerAssignment.getColumns());
+        SCHEMAS.put(FileConstants.ID_COUNTERS_FILE, CreateNewID.getColumns());
     }
 
     /**
@@ -79,6 +85,8 @@ public class DataFiles {
     // fails every parse, so the department silently vanishes from the UI.
     private static final int DEPARTMENTS_COLUMNS_BEFORE_DOCTOR_IDS = 3;
 
+    private static final int BILLING_COLUMNS_BEFORE_DOCTOR_ID = 5;
+
     /**
      * Brings data files written against an older column layout up to the
      * current one. Safe to run on every start: a file already in the current
@@ -86,9 +94,13 @@ public class DataFiles {
      * @return true if nothing needed migrating, or every rewrite succeeded.
      */
     public static boolean migrate() {
-        return addMissingTrailingColumns(FileConstants.DEPARTMENTS_FILE,
-                                         DEPARTMENTS_COLUMNS_BEFORE_DOCTOR_IDS,
-                                         Department.getColumns().length);
+        boolean departments = addMissingTrailingColumns(FileConstants.DEPARTMENTS_FILE,
+                                                        DEPARTMENTS_COLUMNS_BEFORE_DOCTOR_IDS,
+                                                        Department.getColumns().length);
+        boolean billing = addMissingTrailingColumns(FileConstants.BILLING_FILE,
+                                                    BILLING_COLUMNS_BEFORE_DOCTOR_ID,
+                                                    Billing.getColumns().length);
+        return departments && billing;
     }
 
     /**
@@ -171,18 +183,23 @@ public class DataFiles {
      * @return true if admin user exists or created successfully, false if failed to create admin user
      */
     public static boolean ensureAdminUserExists() {
-        User user = new AdminStaff("U001", "admin", EncryptionService.hash("admin"), "Admin", "M", "0000000000", "admin@gmail.com", "ADMIN");
-        List<String> lines = FileManager.readLines(FileConstants.USERS_FILE);
-        for (String line : lines) {
-            String[] columns = FileManager.splitLine(line, User.getColumns().length);
-            if (columns == null) continue; // a malformed row is not a usable admin
-            if (columns[0].equals(user.getUserID())) {
-                return true; // Admin user already exists
+        boolean defaultTaken = false;
+        for (String line : FileManager.readLines(FileConstants.USERS_FILE)) {
+            User existing = User.fromLine(line);
+            if (existing == null) continue; // a malformed row is not a usable admin
+            if (existing.getRole().equals("ADMIN")) {
+                return true;
+            }
+            if (existing.getUsername().equalsIgnoreCase("admin") || existing.getEmail().equalsIgnoreCase("admin@gmail.com")) {
+                defaultTaken = true;
             }
         }
+        if (defaultTaken) {
+            return false;
+        }
 
-        // Admin user does not exist, create it
-        String adminUserLine = user.toLine();
-        return FileManager.addLine(FileConstants.USERS_FILE, adminUserLine);
+        String id = CreateNewID.newID(FileConstants.USERS_FILE, "U");
+        User admin = new AdminStaff(id, "admin", EncryptionService.hash("admin"), "Admin", "M", "0000000000", "admin@gmail.com", "ADMIN");
+        return FileManager.addLine(FileConstants.USERS_FILE, admin.toLine());
     }
 }

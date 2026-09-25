@@ -64,6 +64,8 @@ Predefined validators for common data types. Each enum constant implements `isVa
 | `DATE` | Parseable as `LocalDate` | `Validator.isValidDate()` |
 | `BOOLEAN` | Equals "true" or "false" (case-insensitive) | `Validator.isValidBoolean()` |
 | `TIMESTAMP` | Parseable as `LocalDateTime` | `Validator.isValidTimestamp()` |
+| `TIME` | Exactly `HH:mm`, 24-hour (`09:00`, not `9:00` or `09:00:00`) | `Validator.isValidTime()` |
+| `ANY` | Any value, including empty | — |
 
 Because `ColumnType` implements `ColumnValidator`, a `ColumnType` constant can be used anywhere a `ColumnValidator` is expected:
 
@@ -71,11 +73,30 @@ Because `ColumnType` implements `ColumnValidator`, a `ColumnType` constant can b
 new ColumnValidator[] { ColumnType.TEXT, ColumnType.PHONE, ColumnValidator.oneOf("M", "F") }
 ```
 
+#### Optional columns
+
+`TEXT` rejects an empty value, so a column the user may leave blank must be
+`ANY`. Otherwise every row saved without it is flagged by the start-up
+self-check. The optional columns today:
+
+| Model | Column | Holds |
+| --- | --- | --- |
+| `Department` | `doctorIds` | Assigned doctor IDs, `;` separated. Empty for a new department. |
+| `MedicalRecord` | `prescription` | IDs of the prescriptions issued at this visit, `;` separated. Empty if none. |
+| `MedicalRecord` | `labRequests` | Free text. Empty if no lab test was requested. |
+| `MedicalRecord` | `imagingRequests` | `X-Ray: …; Imaging: …` — either part may be missing, or both. |
+| `Prescription` | `notes` | Optional instructions. |
+| `Billing` | `doctorId` | The doctor who issued the bill. Empty on rows written before the column existed — `DataFiles.migrate()` pads old 5-column rows with an empty last column. |
+
+`ANY` only rejects `null`, which `splitLine` never produces, so it accepts
+anything. Use it only for a column that is genuinely optional — a required
+field stays `TEXT` and is checked in the service.
+
 ---
 
 ### 3. The model owns its own layout
 
-**Files:** `src/*/model/*.java` — all thirteen
+**Files:** `src/*/model/*.java` — all fifteen
 
 Each model declares the column layout for its own `.txt` file as a
 `private static final ColumnValidator[] COLUMNS`, exposed through a static
@@ -88,10 +109,10 @@ private static final ColumnValidator[] COLUMNS = {
     ColumnType.TEXT,                                              // username
     ColumnType.TEXT,                                              // password
     ColumnType.TEXT,                                              // fullName
-    ColumnValidator.oneOf("M","F"),                               // gender
+    ColumnValidator.oneOf(User.GENDERS),                          // gender
     ColumnType.PHONE,                                             // phone
     ColumnType.EMAIL,                                             // email
-    ColumnValidator.oneOf("DOCTOR","PATIENT","ADMIN","MANAGER")   // role
+    ColumnValidator.oneOf(User.ROLES)                             // role
 };
 
 public static ColumnValidator[] getColumns() {
@@ -124,9 +145,13 @@ private static final Map<String, ColumnValidator[]> SCHEMAS = new HashMap<>();
 static {
     SCHEMAS.put(FileConstants.USERS_FILE, User.getColumns());
     SCHEMAS.put(FileConstants.APPOINTMENTS_FILE, Appointment.getColumns());
-    // ... eleven more
+    // ... fourteen more
 }
 ```
+
+Fifteen entries come from models. The sixteenth, `id_counters.txt`
+(`filePath|prefix|lastNumber`), is owned by `CreateNewID`, which declares its
+own `COLUMNS` the same way.
 
 This is why `common/` imports the feature model packages, the reverse of the
 usual direction. That's deliberate: it's the price of each model owning its own
@@ -168,6 +193,9 @@ ColumnValidator (interface)
     ├── ColumnType.NUMBER   → isValid: parseable as Double
     ├── ColumnType.DATE     → isValid: parseable as LocalDate
     ├── ColumnType.BOOLEAN  → isValid: "true" or "false"
+    ├── ColumnType.TIMESTAMP → isValid: parseable as LocalDateTime
+    ├── ColumnType.TIME     → isValid: strict HH:mm
+    ├── ColumnType.ANY      → isValid: not null
     └── oneOf("M","F")     → isValid: equals check against whitelist
 ```
 
@@ -189,3 +217,26 @@ Benefits in this codebase:
 - The caller writes `ColumnValidator.oneOf("M", "F")` — descriptive and concise.
 - The actual implementation is hidden inside the lambda; no separate class pollutes the namespace.
 - The factory can return different implementations later without changing callers.
+
+---
+
+## Rules the schema can't check
+
+The self-check sees only what is on disk. Some rules have to be checked in the
+service before saving, because the stored value no longer shows them.
+
+**Password: at least 6 characters.** `Validator.isValidPassword` checks against
+`Validator.MIN_PASSWORD_LENGTH`. `AuthenticationService.register` and
+`changePassword` both call it and throw `IllegalArgumentException` if it fails.
+The column holds a salted hash, so the schema can only say `TEXT`. Login does not
+check the length, so an older, shorter password still works until it is
+changed. The default admin account created at start-up has the password
+`admin`, which is shorter than the rule — change it after first login.
+
+**Username and email: unique, ignoring case.**
+`AuthenticationService.checkUserDetails` refuses a username or email that
+another user already has, compared with `equalsIgnoreCase`. It also refuses a
+username that looks like a user ID (`^[Uu]\d+$`, e.g. `u12`), because login
+accepts either and would find the ID first. Registration, Admin's
+Add/Edit User and the Profile dialog all go through it. The same method checks
+the phone and email formats and that no field is blank.

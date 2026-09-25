@@ -10,8 +10,8 @@ The four sections:
 
 - [docs/project/](docs/project/) — what we're building: [requirements](docs/project/requirements.md), [architecture](docs/project/architecture.md), [job split](docs/project/job-split.md), [extra features](docs/project/extra-features.md)
 - [docs/contributing/](docs/contributing/) — how to work on it: [code guidelines](docs/contributing/code-guidelines.md), [testing](docs/contributing/testing.md), [CI/CD](docs/contributing/ci-cd.md), [PR workflow](.github/CONTRIBUTING.md)
-- [docs/internals/](docs/internals/) — how the code works: [FileManager](docs/internals/file-manager.md), [validation](docs/internals/validation.md)
-- [docs/todo/](docs/todo/) — planned but not built yet
+- [docs/internals/](docs/internals/) — how the code works: [FileManager](docs/internals/file-manager.md), [validation](docs/internals/validation.md), [dashboard routing](docs/internals/dashboard-routing.md)
+- `docs/todo/` — planned but not built yet (empty at the moment)
 
 New here? Read [requirements.md](docs/project/requirements.md), then [architecture.md](docs/project/architecture.md), then [code-guidelines.md](docs/contributing/code-guidelines.md) before writing any code.
 

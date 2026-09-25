@@ -3,10 +3,8 @@ package admin.ui;
 import java.awt.BorderLayout;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import javax.swing.BoxLayout;
 import javax.swing.JComboBox;
@@ -15,9 +13,9 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
 import admin.model.Department;
-import admin.repository.DepartmentRepository;
+import admin.service.DepartmentService;
+import admin.service.UserService;
 import shared.model.User;
-import shared.repository.UserRepository;
 import shared.ui.CrudTablePanel;
 import shared.ui.UiHelpers;
 
@@ -29,14 +27,17 @@ import shared.ui.UiHelpers;
  * every existing user row's parsing.
  */
 public class DoctorDepartmentManagement extends JPanel {
-    private final DepartmentRepository departmentRepository = new DepartmentRepository();
-    private final UserRepository userRepository = new UserRepository();
+    private final DepartmentService departmentService = new DepartmentService();
+    private final UserService userService = new UserService();
     private final CrudTablePanel crudTablePanel;
 
     private final JComboBox<String> doctorComboBox = new JComboBox<>();
     private final JComboBox<String> departmentComboBox = new JComboBox<>();
     private List<User> doctorChoices = new ArrayList<>(); // mirrors doctorComboBox items by index
     private List<Department> departmentChoices = new ArrayList<>(); // mirrors departmentComboBox items by index
+
+    private final JLabel doctorLabel = new JLabel("Doctor:");
+    private final JLabel departmentLabel = new JLabel("Department:");
 
     public DoctorDepartmentManagement() {
         setLayout(new BorderLayout());
@@ -51,26 +52,16 @@ public class DoctorDepartmentManagement extends JPanel {
         add(crudTablePanel, BorderLayout.CENTER);
     }
 
-    /** The department a doctor currently belongs to, or null if unassigned. */
-    private Department findDepartmentOf(String doctorId) {
-        for (Department department : departmentRepository.findAll()) {
-            if (department.getDoctorIds().contains(doctorId)) {
-                return department;
-            }
-        }
-        return null;
-    }
-
     private List<Object[]> loadRows() {
         // Names are looked up from one pass over users.txt - calling findById
         // per row would re-read and re-parse the whole file for every doctor.
         Map<String, User> doctorsById = new HashMap<>();
-        for (User user : userRepository.findAll()) {
+        for (User user : userService.getAllUsers()) {
             doctorsById.put(user.getUserID(), user);
         }
 
         List<Object[]> rows = new ArrayList<>();
-        for (Department department : departmentRepository.findAll()) {
+        for (Department department : departmentService.getAllDepartments()) {
             for (String doctorId : department.getDoctorIds()) {
                 User doctor = doctorsById.get(doctorId);
                 rows.add(new Object[]{
@@ -86,15 +77,15 @@ public class DoctorDepartmentManagement extends JPanel {
     private JPanel formPanel() {
         JPanel formPanel = new JPanel();
         formPanel.setLayout(new BoxLayout(formPanel, BoxLayout.Y_AXIS));
-        formPanel.add(new JLabel("Doctor:"));
+        formPanel.add(doctorLabel);
         formPanel.add(doctorComboBox);
-        formPanel.add(new JLabel("Department:"));
+        formPanel.add(departmentLabel);
         formPanel.add(departmentComboBox);
         return formPanel;
     }
 
     private void loadDepartmentChoices() {
-        departmentChoices = departmentRepository.findAll();
+        departmentChoices = departmentService.getAllDepartments();
         departmentComboBox.removeAllItems();
         for (Department department : departmentChoices) {
             departmentComboBox.addItem(department.getDepartmentId() + " - " + department.getName());
@@ -102,18 +93,8 @@ public class DoctorDepartmentManagement extends JPanel {
     }
 
     private void addAssignmentPanel() {
-        List<Department> departments = departmentRepository.findAll();
-        Set<String> assignedDoctorIds = new HashSet<>();
-        for (Department department : departments) {
-            assignedDoctorIds.addAll(department.getDoctorIds());
-        }
-
-        doctorChoices = new ArrayList<>();
-        for (User doctor : userRepository.findByRole("DOCTOR")) {
-            if (!assignedDoctorIds.contains(doctor.getUserID())) {
-                doctorChoices.add(doctor);
-            }
-        }
+        List<Department> departments = departmentService.getAllDepartments();
+        doctorChoices = departmentService.getUnassignedDoctors();
 
         if (departments.isEmpty()) {
             UiHelpers.error(this, "No Departments Available", "Add a department first, in Department Management.");
@@ -145,24 +126,24 @@ public class DoctorDepartmentManagement extends JPanel {
             }
 
             String doctorId = doctorChoices.get(doctorIndex).getUserID();
-            Department department = departmentChoices.get(departmentIndex);
-
-            synchronized (this) {
-                department.getDoctorIds().add(doctorId);
-                if (!departmentRepository.updateDepartment(department)) {
+            String departmentId = departmentChoices.get(departmentIndex).getDepartmentId();
+            try {
+                if (!departmentService.assignDoctor(doctorId, departmentId)) {
                     UiHelpers.error(this, "Assign Failed", "Failed to assign a department for: " + doctorId);
-                    department.getDoctorIds().remove(doctorId);
                     continue;
                 }
-                JOptionPane.showMessageDialog(this, "Doctor assigned to department successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
-                crudTablePanel.refresh();
-                break;
+            } catch (IllegalArgumentException | SecurityException e) {
+                UiHelpers.error(this, "Invalid Input", e.getMessage());
+                continue;
             }
+            JOptionPane.showMessageDialog(this, "Doctor assigned to department successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+            crudTablePanel.refresh();
+            break;
         }
     }
 
     private void editAssignment(String doctorId) {
-        Department currentDepartment = findDepartmentOf(doctorId);
+        Department currentDepartment = departmentService.getDepartmentOfDoctor(doctorId);
         // The table is only reloaded on refresh, so the selected row may name a
         // doctor whose assignment has since been removed from the file.
         if (currentDepartment == null) {
@@ -170,7 +151,7 @@ public class DoctorDepartmentManagement extends JPanel {
             crudTablePanel.refresh();
             return;
         }
-        User doctor = userRepository.findById(doctorId);
+        User doctor = userService.getUser(doctorId);
 
         doctorComboBox.removeAllItems();
         doctorComboBox.addItem(doctorId + (doctor != null ? " - " + doctor.getFullName() : ""));
@@ -184,6 +165,8 @@ public class DoctorDepartmentManagement extends JPanel {
             }
         }
         final JPanel formPanel = formPanel();
+        formPanel.remove(doctorLabel); // doctor cannot be changed, only which department they're in
+        formPanel.remove(doctorComboBox); // doctor cannot be changed, only which department they're in
 
         while (true) {
             int result = JOptionPane.showConfirmDialog(this, formPanel, "Edit Department Assignment", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
@@ -195,37 +178,19 @@ public class DoctorDepartmentManagement extends JPanel {
                 continue;
             }
 
-            Department newDepartment = departmentChoices.get(departmentIndex);
-            if (newDepartment.getDepartmentId().equals(currentDepartment.getDepartmentId())) {
-                UiHelpers.error(this, "No Changes", "No changes were made to the assignment.");
-                continue;
-            }
-
-            // Moving a doctor is two writes, and a TXT file has no transaction
-            // to wrap them in. If the second fails the first is undone, so the
-            // doctor stays where they were instead of ending up in no
-            // department at all.
-            currentDepartment.getDoctorIds().remove(doctorId);
-            if (!departmentRepository.updateDepartment(currentDepartment)) {
-                currentDepartment.getDoctorIds().add(doctorId);
-                UiHelpers.error(this, "Update Failed", "Failed to update department assignment for: " + doctorId);
-                crudTablePanel.refresh();
-                return;
-            }
-
-            newDepartment.getDoctorIds().add(doctorId);
-            if (!departmentRepository.updateDepartment(newDepartment)) {
-                newDepartment.getDoctorIds().remove(doctorId);
-                currentDepartment.getDoctorIds().add(doctorId);
-
-                if (departmentRepository.updateDepartment(currentDepartment)) {
-                    UiHelpers.error(this, "Update Failed", doctorId + " could not be moved to "
-                        + newDepartment.getName() + ", and is still in " + currentDepartment.getName() + ".");
-                } else {
-                    UiHelpers.error(this, "Update Failed", doctorId + " could not be moved to "
-                        + newDepartment.getName() + ", and could not be put back into "
-                        + currentDepartment.getName() + " either. They now have no department - reassign them.");
+            String newDepartmentId = departmentChoices.get(departmentIndex).getDepartmentId();
+            try {
+                if (!departmentService.moveDoctor(doctorId, newDepartmentId)) {
+                    UiHelpers.error(this, "Update Failed", doctorId + " could not be moved, and is still in "
+                        + currentDepartment.getName() + ".");
+                    crudTablePanel.refresh();
+                    return;
                 }
+            } catch (IllegalArgumentException | SecurityException e) {
+                UiHelpers.error(this, "Invalid Input", e.getMessage());
+                continue;
+            } catch (IllegalStateException e) {
+                UiHelpers.error(this, "Update Failed", e.getMessage());
                 crudTablePanel.refresh();
                 return;
             }
@@ -236,16 +201,12 @@ public class DoctorDepartmentManagement extends JPanel {
     }
 
     private void deleteAssignments(String[] doctorIds) {
-        for (String doctorId : doctorIds) {
-            Department department = findDepartmentOf(doctorId);
-            if (department == null) continue; // already unassigned
-
-            department.getDoctorIds().remove(doctorId);
-            if (!departmentRepository.updateDepartment(department)) {
-                UiHelpers.error(this, "Delete Failed", "Failed to remove department assignment for: " + doctorId);
-                crudTablePanel.refresh(); // earlier ones are already gone - do not leave them on screen
-                return;
+        try {
+            if (!departmentService.unassignDoctors(doctorIds)) {
+                UiHelpers.error(this, "Delete Failed", "Some department assignments could not be removed.");
             }
+        } catch (SecurityException e) {
+            UiHelpers.error(this, "Not Allowed", e.getMessage());
         }
         crudTablePanel.refresh();
     }

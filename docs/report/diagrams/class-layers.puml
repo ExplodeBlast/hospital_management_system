@@ -1,0 +1,224 @@
+@startuml class-layers
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #F8F9FB
+  BorderColor #333
+}
+skinparam packageStyle rectangle
+set separator none
+skinparam nodesep 12
+skinparam ranksep 40
+hide empty fields
+hide empty methods
+
+package "javax.swing" {
+  class JFrame
+  class JPanel
+}
+
+package "shared.ui" {
+  abstract class BaseDashboard {
+    # user : User
+    - cards : CardLayout
+    - pages : JPanel
+    - homePageName : String
+    # addPage(name : String, page : JPanel)
+    # addHomePage(name : String, page : JPanel)
+    # showPage(name : String)
+    + refreshHeader()
+    - onNotification()
+    - onProfile()
+    - onLogout()
+  }
+  class CrudTablePanel {
+    - model : DefaultTableModel
+    - table : JTable
+    - rowLoader : Supplier<List<Object[]>>
+    + CrudTablePanel(columns, rowLoader, onAdd, onEdit, onDelete)
+    + refresh()
+  }
+}
+
+package "admin.ui" {
+  class AdminDashboard
+  class FacilityManagement {
+    - type : FacilityType
+    - crudTablePanel : CrudTablePanel
+    - facilityService : FacilityService
+    - loadRows() : List<Object[]>
+    - addFacilityPanel()
+    - editFacility(facilityId : String)
+    - deleteFacilities(facilityIds : String[])
+  }
+  class DoctorManagerManagement {
+    - crudTablePanel : CrudTablePanel
+    - doctorManagerService : DoctorManagerService
+    - loadRows() : List<Object[]>
+    - assignPanel()
+    - editAssignment(doctorId : String)
+    - unassign(doctorIds : String[])
+  }
+}
+
+package "admin.service" {
+  class UserService {
+    + addUser(username, ..., role, consultationRate) : User
+    + deleteUsers(userIds : String[]) : boolean
+  }
+  class DoctorManagerService {
+    + assignManager(doctorId, managerId) : boolean
+    + reassignManager(doctorId, managerId) : boolean
+    + unassignManager(doctorId) : boolean
+    + getDoctorIdsForManager(managerId) : List<String>
+  }
+  class FacilityService {
+    + getFacilities(type : FacilityType) : List<Facility>
+    + addFacility(type, name, status) : Facility
+  }
+  class DepartmentService
+  class ConsultationRateService
+  class WardService
+  class InsuranceService
+}
+
+package "manager.ui" {
+  class ManagerDashboard
+}
+package "doctor.ui" {
+  class DoctorDashboard
+  class DoctorConsultationPanel
+}
+package "patient.ui" {
+  class PatientDashboard
+  class BookAppointmentPanel
+  class ViewBillsPanel
+}
+package "patient.service" {
+  class PatientService {
+    + getMyBills() : List<Billing>
+    + getMedicalHistory(patientId) : List<MedicalRecord>
+    + getAvailableDoctors() : List<User>
+  }
+}
+
+package "appointment" {
+  class AppointmentService {
+    + {static} SLOT_MINUTES : int = 30
+    + bookAppointment(patientId, doctorId, date, time) : Appointment
+    + rescheduleAppointment(id, newDate, newTime) : boolean
+    + cancelAppointment(id) : boolean
+    + hasConflict(doctorId, date, time) : boolean
+    + getDoctorShifts(doctorId, date) : List<DoctorShift>
+    - checkSlot(appointmentId, patientId, doctorId, date, time)
+  }
+  class AppointmentRepository {
+    + findByPatientId(patientId) : List<Appointment>
+    + findByDoctorId(doctorId) : List<Appointment>
+    + addAppointment(a : Appointment) : boolean
+    + updateAppointment(a : Appointment) : boolean
+    + cancelAppointment(id) : boolean
+  }
+  class Appointment
+}
+
+package "billing" {
+  class BillingService {
+    + createBill(patientId, doctorId, insuranceId) : Billing
+    + deleteBill(billId)
+    + getBillsForPatient(patientId) : List<Billing>
+    + getAllBillings() : List<Billing>
+    + getInsuranceOptions() : List<Insurance>
+  }
+  class BillingRepository {
+    + getAll() : List<Billing>
+    + findById(billId) : Billing
+    + add(b : Billing)
+    + update(b : Billing)
+    + delete(billId)
+  }
+}
+
+package "common" {
+  class FileManager {
+    + {static} readLines(path) : List<String>
+    + {static} addLine(path, line) : boolean
+    + {static} editLine(path, old, new) : boolean
+    + {static} deleteLine(path, line) : boolean
+    + {static} splitLine(line, columns) : String[]
+    + {static} joinLine(values...) : String
+  }
+  class SessionManager {
+    - {static} currentUser : User
+    + {static} setCurrentUser(u : User)
+    + {static} getCurrentUser() : User
+    + {static} requireRole(allowedRoles : String...) : User
+    + {static} logout()
+  }
+}
+package "shared.service" {
+  class CreateNewID {
+    + {static} newID(filePath, prefix) : String
+  }
+  note right of CreateNewID : remembers the last number\nper file and prefix in\ndata/id_counters.txt
+}
+package "shared.validation" {
+  interface ColumnValidator {
+    + isValid(value : String) : boolean
+  }
+  enum ColumnType {
+    TEXT
+    PHONE
+    NUMBER
+    EMAIL
+    DATE
+    TIME
+    BOOLEAN
+    TIMESTAMP
+    ANY
+  }
+}
+
+JFrame <|-- BaseDashboard
+JPanel <|-- CrudTablePanel
+JPanel <|-- FacilityManagement
+JPanel <|-- DoctorManagerManagement
+JPanel <|-- DoctorConsultationPanel
+JPanel <|-- BookAppointmentPanel
+JPanel <|-- ViewBillsPanel
+BaseDashboard <|-- AdminDashboard
+BaseDashboard <|-- ManagerDashboard
+BaseDashboard <|-- DoctorDashboard
+BaseDashboard <|-- PatientDashboard
+ColumnValidator <|.. ColumnType
+
+AdminDashboard *-- FacilityManagement
+AdminDashboard *-- DoctorManagerManagement
+FacilityManagement *-- CrudTablePanel
+DoctorManagerManagement *-- CrudTablePanel
+FacilityManagement --> FacilityService
+DoctorManagerManagement --> DoctorManagerService
+UserService --> DepartmentService
+UserService --> ConsultationRateService
+UserService --> DoctorManagerService
+PatientDashboard *-- BookAppointmentPanel
+PatientDashboard *-- ViewBillsPanel
+DoctorDashboard *-- DoctorConsultationPanel
+BookAppointmentPanel --> AppointmentService
+ViewBillsPanel --> PatientService
+PatientService --> BillingService
+DoctorConsultationPanel --> BillingService
+AppointmentService --> AppointmentRepository
+AppointmentRepository ..> Appointment : creates
+AppointmentRepository ..> FileManager
+BillingService --> BillingRepository
+BillingRepository ..> FileManager
+BillingService ..> CreateNewID
+AppointmentService ..> CreateNewID
+CreateNewID ..> FileManager
+BillingService ..> SessionManager : requireRole
+BaseDashboard ..> SessionManager
+Appointment ..> ColumnValidator : validated by
+SessionManager -[hidden]down- UserService
+DepartmentService -[hidden]right- WardService
+ConsultationRateService -[hidden]right- InsuranceService
+@enduml

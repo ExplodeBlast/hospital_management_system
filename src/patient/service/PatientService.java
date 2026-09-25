@@ -2,23 +2,25 @@ package patient.service;
 
 import java.util.List;
 
-import appointment.model.Appointment;
-import appointment.repository.AppointmentRepository;
-import patient.model.Feedback;
+import billing.model.Billing;
+import billing.repository.BillingRepository;
+import billing.service.BillingService;
+import common.session.SessionManager;
 import patient.model.Patient;
-import patient.repository.FeedbackRepository;
 import patient.repository.PatientRepository;
+import medicalrecord.model.MedicalRecord;
+import medicalrecord.service.MedicalRecordService;
+import prescription.model.Prescription;
+import prescription.service.PrescriptionService;
 import shared.model.User;
 import shared.repository.UserRepository;
 
-/**
- * Business logic for patient operations, including feedback management.
- */
 public class PatientService {
     private final PatientRepository patientRepository = new PatientRepository();
-    private final FeedbackRepository feedbackRepository = new FeedbackRepository();
-    private final AppointmentRepository appointmentRepository = new AppointmentRepository();
     private final UserRepository userRepository = new UserRepository();
+    private final MedicalRecordService medicalRecordService = new MedicalRecordService();
+    private final PrescriptionService prescriptionService = new PrescriptionService();
+    private final BillingService billingService = new BillingService(new BillingRepository());
 
     /**
      * Gets a patient by their ID.
@@ -26,6 +28,7 @@ public class PatientService {
      * @return The patient, or null if not found.
      */
     public Patient getPatient(String patientId) {
+        checkCanView(patientId);
         return patientRepository.findById(patientId);
     }
 
@@ -34,75 +37,8 @@ public class PatientService {
      * @return A list of all patients.
      */
     public List<Patient> getAllPatients() {
+        SessionManager.requireRole("DOCTOR", "ADMIN", "MANAGER");
         return patientRepository.getAllPatients();
-    }
-
-    /**
-     * Leaves feedback for a doctor.
-     * @param patientId The patient leaving feedback.
-     * @param doctorId The doctor being rated.
-     * @param rating The rating score (1-5).
-     * @param comment The patient's comment.
-     * @return The feedback entry if successful, null otherwise.
-     */
-    public Feedback leaveFeedback(String patientId, String doctorId, int rating, String comment) {
-        if (rating < 1 || rating > 5) {
-            return null; // Invalid rating
-        }
-
-        // Check if feedback already exists
-        Feedback existing = feedbackRepository.findByPatientAndDoctor(patientId, doctorId);
-        if (existing != null) {
-            // Update existing feedback
-            existing.setRating(rating);
-            existing.setComment(comment);
-            if (feedbackRepository.updateFeedback(existing)) {
-                return existing;
-            }
-        } else {
-            // Create new feedback
-            Feedback feedback = new Feedback(patientId, doctorId, rating, comment);
-            if (feedbackRepository.addFeedback(feedback)) {
-                return feedback;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Gets all feedback left by a patient.
-     * @param patientId The patient ID.
-     * @return A list of feedback entries.
-     */
-    public List<Feedback> getPatientFeedback(String patientId) {
-        return feedbackRepository.findByPatientId(patientId);
-    }
-
-    /**
-     * Gets all feedback for a doctor.
-     * @param doctorId The doctor ID.
-     * @return A list of feedback entries.
-     */
-    public List<Feedback> getDoctorFeedback(String doctorId) {
-        return feedbackRepository.findByDoctorId(doctorId);
-    }
-
-    /**
-     * Calculates the average rating for a doctor.
-     * @param doctorId The doctor ID.
-     * @return The average rating, or 0 if no feedback exists.
-     */
-    public double getDoctorAverageRating(String doctorId) {
-        List<Feedback> feedback = feedbackRepository.findByDoctorId(doctorId);
-        if (feedback.isEmpty()) {
-            return 0;
-        }
-
-        int totalRating = 0;
-        for (Feedback f : feedback) {
-            totalRating += f.getRating();
-        }
-        return (double) totalRating / feedback.size();
     }
 
     /**
@@ -111,30 +47,37 @@ public class PatientService {
      * @return true if the ID is unique, false otherwise.
      */
     public boolean isPatientIdUnique(String patientId) {
+        SessionManager.requireRole("ADMIN");
         return patientRepository.findById(patientId) == null;
     }
 
     /**
-     * Validates consultation date (must be in the future and valid format).
-     * @param date The date to validate (format: YYYY-MM-DD).
-     * @return true if the date is valid, false otherwise.
+     * Gets a patient's medical history, oldest visit first.
+     * @param patientId The patient ID.
+     * @return The patient's medical records.
      */
-    public boolean isValidConsultationDate(String date) {
-        // Check format YYYY-MM-DD
-        if (!date.matches("\\d{4}-\\d{2}-\\d{2}")) {
-            return false;
-        }
-        // Additional validation can be added here to check if date is in future
-        return true;
+    public List<MedicalRecord> getMedicalHistory(String patientId) {
+        checkCanView(patientId);
+        return medicalRecordService.getRecordsForPatient(patientId);
     }
 
     /**
-     * Gets a patient's appointments.
+     * Gets every prescription a doctor has issued to the patient, across all visits.
      * @param patientId The patient ID.
-     * @return A list of the patient's appointments.
+     * @return The patient's prescriptions.
      */
-    public List<Appointment> getPatientAppointments(String patientId) {
-        return appointmentRepository.findByPatientId(patientId);
+    public List<Prescription> getPrescriptions(String patientId) {
+        checkCanView(patientId);
+        List<Prescription> result = new java.util.ArrayList<>();
+        for (MedicalRecord record : medicalRecordService.getRecordsForPatient(patientId)) {
+            result.addAll(prescriptionService.getPrescriptionsForPatient(patientId, record));
+        }
+        return result;
+    }
+
+    public List<Billing> getMyBills() {
+        User current = SessionManager.requireRole("PATIENT");
+        return billingService.getBillsForPatient(current.getUserID());
     }
 
     /**
@@ -142,14 +85,14 @@ public class PatientService {
      * @return A list of all doctors in the system.
      */
     public List<User> getAvailableDoctors() {
-        List<User> result = new java.util.ArrayList<>();
-        List<String> allLines = new common.utils.FileManager().readLines("data/users.txt");
-        for (String line : allLines) {
-            User user = User.fromLine(line);
-            if (user != null && user.getRole().equals("DOCTOR")) {
-                result.add(user);
-            }
+        SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
+        return userRepository.findByRole("DOCTOR");
+    }
+
+    private void checkCanView(String patientId) {
+        User current = SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
+        if (current.getRole().equals("PATIENT") && !current.getUserID().equals(patientId)) {
+            throw new SecurityException("You can only view your own records.");
         }
-        return result;
     }
 }

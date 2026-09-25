@@ -3,11 +3,8 @@ package auth.ui;
 import auth.service.AuthenticationService;
 import patient.model.Patient;
 import shared.model.User;
-import shared.validation.Validator;
 
 import javax.swing.*;
-
-import audit.service.AuditService;
 
 import java.awt.*;
 
@@ -78,32 +75,23 @@ public class RegisterFrame extends JDialog {
         String phone = phoneField.getText().trim();
         String email = emailField.getText().trim();
 
-        //validate
-        if (!Validator.isValidPhone(phone)){
-            JOptionPane.showMessageDialog(this, "Invalid phone number");
-            return;
-        }
-
-        if (!Validator.isValidEmail(email)){
-            JOptionPane.showMessageDialog(this, "Invalid email");
-            return;
-        }
-
         if (username.isEmpty() || password.length == 0 || fullName.isEmpty() || phone.isEmpty() || email.isEmpty()) {
             JOptionPane.showMessageDialog(this, "All fields are required.", "Error", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
         User user = new Patient("", username, new String(password), fullName, gender, phone, email, "PATIENT");
-        user = authService.register(user);
+        try {
+            user = authService.register(user);
+        } catch (IllegalArgumentException | SecurityException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
 
         if (user == null) {
             JOptionPane.showMessageDialog(this, "Registration failed. Please try again.", "Error", JOptionPane.ERROR_MESSAGE);
             return;
         }
-
-        AuditService auditService = new AuditService();
-        auditService.logActivity(user, "User registered.");
 
         JOptionPane.showMessageDialog(this, "Registration successful!" + "\nUserID:" + user.getUserID(), "Success", JOptionPane.INFORMATION_MESSAGE);
         dispose();

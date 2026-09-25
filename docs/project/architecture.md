@@ -35,6 +35,11 @@ Presentation Layer (Swing UI)
 
 Business logic **must never exist inside UI classes**.
 
+Permissions live in the service layer too. Service methods start with
+`SessionManager.requireRole(...)`, which throws `SecurityException` when the
+logged-in user's role is not allowed. A screen hiding a button is not the check.
+See [using-shared-code.md](../contributing/using-shared-code.md#requirerole--who-may-call-this).
+
 ---
 
 # Directory Structure
@@ -99,18 +104,23 @@ HospitalManagementSystem/
 │   ├── report/
 │   └── audit/
 │
-├── data/
+├── data/                     <- created at start-up, not tracked in git
 │   ├── users.txt
 │   ├── appointments.txt
 │   ├── medical_records.txt
 │   ├── prescriptions.txt
 │   ├── departments.txt
 │   ├── wards.txt
-│   ├── medicine_inventory.txt
+│   ├── facilities.txt        <- consultation rooms, labs, X-ray rooms
 │   ├── feedback.txt
 │   ├── billing.txt
+│   ├── doctor_shifts.txt
+│   ├── consultation_rates.txt
+│   ├── insurance.txt
+│   ├── doctor_managers.txt   <- which manager each doctor is assigned to
 │   ├── notifications.txt
-│   └── activity_log.txt
+│   ├── activity_log.txt
+│   └── id_counters.txt       <- last ID issued per file, so IDs are never reused
 │
 ├── docs/
 │   ├── README.md              <- index: what every doc is for
@@ -121,14 +131,16 @@ HospitalManagementSystem/
 │   │   └── extra-features.md
 │   ├── contributing/         <- how to work on it
 │   │   ├── code-guidelines.md
+│   │   ├── using-shared-code.md
 │   │   ├── testing.md
 │   │   └── ci-cd.md
 │   ├── internals/            <- how existing code works
 │   │   ├── file-manager.md
 │   │   ├── validation.md
+│   │   ├── dashboard-routing.md
 │   │   └── diagrams/*.html
-│   └── todo/                 <- planned, not yet built
-│       └── dashboard-routing.md
+│   ├── report/               <- the group report
+│   └── todo/                 <- planned, not yet built (empty)
 │
 ├── .github/
 │   ├── workflows/tests.yml
@@ -164,6 +176,7 @@ Responsible for:
 - Appointment Rescheduling
 - View Medical History
 - View Prescriptions
+- View Bills
 - Ratings & Feedback
 
 ---
@@ -176,6 +189,7 @@ Responsible for:
 - Vital Signs
 - Prescriptions
 - Lab Requests
+- X-Ray Requests
 - Imaging Requests
 
 ---
@@ -186,10 +200,21 @@ Responsible for:
 
 - User CRUD
 - Ward Management
-- Consultation Rooms
+- Consultation Rooms, Labs, X-Ray Rooms
 - Insurance
 - Consultation Fees
-- Doctor Assignment
+- Doctor → Department Assignment
+- Doctor → Medical Manager Assignment
+
+The rules sit in `admin/service/`, one service per area: `UserService`,
+`WardService`, `FacilityService`, `ConsultationRateService`, `InsuranceService`,
+`DepartmentService` and `DoctorManagerService`. The `admin/ui/` panels only build
+the form, call the service and show its message.
+
+The doctor → manager link is its own file, `doctor_managers.txt`
+(`doctorId|managerId`, model `DoctorManagerAssignment`, repository
+`DoctorManagerRepository`, screen `DoctorManagerManagement`). A doctor has at
+most one manager.
 
 ---
 
@@ -198,7 +223,7 @@ Responsible for:
 Responsible for:
 
 - Department Management
-- Doctor Shift Management
+- Doctor Shift Management — only for the doctors assigned to this manager
 - Revenue Reports
 - Hospital Statistics
 
@@ -310,13 +335,13 @@ The `common` and `shared` packages contain reusable components used by every mod
 Examples:
 
 - User
-- Role
 - Validator
 - FileManager
-- IDGenerator
+- CreateNewID
 - SessionManager
-- Constants
-- Custom Exceptions
+- BaseDashboard, CrudTablePanel
+- FileConstants
+- FileOperationException
 
 ---
 

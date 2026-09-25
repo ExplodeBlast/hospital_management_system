@@ -85,7 +85,7 @@ public class Prescription {
         ColumnType.TEXT,   // medicine
         ColumnType.TEXT,   // dosage
         ColumnType.TEXT,   // duration
-        ColumnType.TEXT    // notes
+        ColumnType.ANY     // notes
     };
 
     public static ColumnValidator[] getColumns() {

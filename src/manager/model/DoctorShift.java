@@ -8,14 +8,16 @@ import common.utils.FileManager;
  * One doctor's working hours on a given day, as stored in doctor_shifts.txt.
  */
 public class DoctorShift {
-    //doctorId TEXT · day TEXT · startTime TEXT · endTime TEXT
+    //shiftId TEXT · doctorId TEXT · day DATE · startTime TIME · endTime TIME
 
+    private String shiftId;
     private String doctorId;
     private String day;
     private String startTime;
     private String endTime;
 
-    public DoctorShift(String doctorId, String day, String startTime, String endTime) {
+    public DoctorShift(String shiftId, String doctorId, String day, String startTime, String endTime) {
+        this.shiftId = shiftId;
         this.doctorId = doctorId;
         this.day = day;
         this.startTime = startTime;
@@ -25,6 +27,10 @@ public class DoctorShift {
     // Getters and Setters
 
     // cannot change the id after doctor shift is created
+    public String getShiftId() {
+        return shiftId;
+    }
+
     public String getDoctorId() {
         return doctorId;
     }
@@ -54,10 +60,11 @@ public class DoctorShift {
     }
 
     private static final ColumnValidator[] COLUMNS = {
+        ColumnType.TEXT,   // shiftId
         ColumnType.TEXT,   // doctorId
-        ColumnType.TEXT,   // day
-        ColumnType.TEXT,   // startTime
-        ColumnType.TEXT    // endTime
+        ColumnType.DATE,   // day
+        ColumnType.TIME,   // startTime
+        ColumnType.TIME    // endTime
     };
 
     public static ColumnValidator[] getColumns() {
@@ -66,25 +73,22 @@ public class DoctorShift {
 
     /**
      * Creates a DoctorShift from a line of text.
-     * The expected format is:
-     * doctorId|day|startTime|endTime
+     * Expected format: shiftId|doctorId|day|startTime|endTime
      * @param line The line of text representing a doctor shift.
-     * @return A DoctorShift, or null if the line does not have exactly 4 fields.
+     * @return A DoctorShift, or null if the line does not have exactly 5 fields.
      */
     public static DoctorShift fromLine(String line) {
         String[] f = FileManager.splitLine(line, COLUMNS.length);
         if (f == null) return null;
 
-        return new DoctorShift(f[0], f[1], f[2], f[3]);
+        return new DoctorShift(f[0], f[1], f[2], f[3], f[4]);
     }
 
     /**
      * Converts the DoctorShift object into a line of text suitable for saving to a file.
-     * The format is:
-     * doctorId|day|startTime|endTime
-     * @return the line of text representing the doctor shift
+     * Format: shiftId|doctorId|day|startTime|endTime
      */
     public String toLine() {
-        return FileManager.joinLine(doctorId, day, startTime, endTime);
+        return FileManager.joinLine(shiftId, doctorId, day, startTime, endTime);
     }
 }

@@ -11,19 +11,17 @@ import javax.swing.BorderFactory;
 import javax.swing.JOptionPane;
 import javax.swing.SpinnerNumberModel;
 
-import appointment.service.AppointmentService;
 import patient.model.Feedback;
 import patient.model.Patient;
 import patient.service.FeedbackService;
 import shared.model.User;
-import common.utils.FileManager;
-import common.constants.FileConstants;
 
 import java.awt.BorderLayout;
-import java.awt.GridLayout;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.awt.FlowLayout;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import javax.swing.Box;
+import shared.ui.Forms;
 
 /**
  * Panel for rating doctors based on completed appointments.
@@ -33,7 +31,6 @@ public class RateDoctorPanel extends JPanel {
     private final PatientDashboard dashboard;
     private final Patient patient;
     private final FeedbackService feedbackService = new FeedbackService();
-    private final AppointmentService appointmentService = new AppointmentService();
     
     private JComboBox<String> doctorCombo;
     private JSpinner ratingSpinner;
@@ -47,67 +44,46 @@ public class RateDoctorPanel extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
         
         JLabel titleLabel = new JLabel("Rate a Doctor");
-        add(titleLabel, BorderLayout.NORTH);
-        
-        JPanel formPanel = new JPanel(new GridLayout(4, 2, 10, 10));
         
         // Doctor selection - only show doctors the patient has seen
-        JLabel doctorLabel = new JLabel("Select Doctor:");
         doctorCombo = new JComboBox<>();
         loadDoctorsPatientHasSeen();
-        formPanel.add(doctorLabel);
-        formPanel.add(doctorCombo);
-        
-        // Rating spinner
-        JLabel ratingLabel = new JLabel("Rating (1-5):");
         ratingSpinner = new JSpinner(new SpinnerNumberModel(5, 1, 5, 1));
-        formPanel.add(ratingLabel);
-        formPanel.add(ratingSpinner);
-        
-        // Comment area
-        JLabel commentLabel = new JLabel("Comments:");
         commentArea = new JTextArea(5, 30);
         commentArea.setLineWrap(true);
         commentArea.setWrapStyleWord(true);
-        JScrollPane scrollPane = new JScrollPane(commentArea);
-        formPanel.add(commentLabel);
-        formPanel.add(scrollPane);
-        
-        // Buttons
+
         JButton submitButton = new JButton("Submit Feedback");
         submitButton.addActionListener(e -> submitFeedback());
-        formPanel.add(submitButton);
-        
         JButton backButton = new JButton("Back");
-        backButton.addActionListener(e -> dashboard.showPage("Home"));
-        formPanel.add(backButton);
-        
-        add(formPanel, BorderLayout.CENTER);
+        backButton.addActionListener(e -> dashboard.goHome());
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        buttons.add(submitButton);
+        buttons.add(Box.createHorizontalStrut(10));
+        buttons.add(backButton);
+
+        // NORTH keeps the form at its natural height instead of stretching it to fill the page
+        JPanel top = new JPanel(new BorderLayout(0, 10));
+        top.add(titleLabel, BorderLayout.NORTH);
+        top.add(Forms.stack(
+                Forms.row("Select Doctor:", doctorCombo),
+                Forms.row("Rating (1-5):", ratingSpinner),
+                Forms.row("Comments:", new JScrollPane(commentArea)),
+                buttons), BorderLayout.CENTER);
+        add(top, BorderLayout.NORTH);
+
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent e) {
+                loadDoctorsPatientHasSeen();
+            }
+        });
     }
 
     private void loadDoctorsPatientHasSeen() {
         doctorCombo.removeAllItems();
-        
-        // Get all doctors the patient has appointments with
-        Set<String> doctorIds = new HashSet<>();
-        List<String> appointments = FileManager.readLines(FileConstants.APPOINTMENTS_FILE);
-        for (String line : appointments) {
-            String[] parts = line.split("\\|");
-            if (parts.length >= 3 && parts[1].equals(patient.getUserID())) {
-                // This appointment belongs to this patient
-                doctorIds.add(parts[2]); // doctorId is at index 2
-            }
-        }
-        
-        // Load doctor details
-        for (String doctorId : doctorIds) {
-            for (String line : FileManager.readLines(FileConstants.USERS_FILE)) {
-                User user = User.fromLine(line);
-                if (user != null && user.getUserID().equals(doctorId) && user.getRole().equals("DOCTOR")) {
-                    doctorCombo.addItem(user.getUserID() + " - " + user.getFullName());
-                    break;
-                }
-            }
+        for (User doctor : feedbackService.getDoctorsToRate(patient.getUserID())) {
+            doctorCombo.addItem(doctor.getUserID() + " - " + doctor.getFullName());
         }
         
         if (doctorCombo.getItemCount() == 0) {
@@ -127,20 +103,13 @@ public class RateDoctorPanel extends JPanel {
         int rating = (int) ratingSpinner.getValue();
         String comment = commentArea.getText().trim();
 
-        if (comment.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Please enter a comment.", "Error", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-
-        // Create or update feedback
         Feedback feedback = new Feedback(patient.getUserID(), doctorId, rating, comment);
         boolean success;
-        
-        Feedback existing = feedbackService.getFeedback(patient.getUserID(), doctorId);
-        if (existing != null) {
-            success = feedbackService.updateFeedback(feedback);
-        } else {
+        try {
             success = feedbackService.addFeedback(feedback);
+        } catch (IllegalArgumentException | SecurityException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            return;
         }
 
         if (success) {

@@ -4,9 +4,6 @@ import shared.validation.ColumnType;
 import shared.validation.ColumnValidator;
 import common.utils.FileManager;
 
-/**
- * A booking between a patient and a doctor, as stored in appointments.txt.
- */
 public class Appointment {
     private String appointmentId;
     private String patientId;
@@ -33,19 +30,14 @@ public class Appointment {
         this.status = status;
     }
 
-    // Getters and Setters
-    
-    // cannot be changed after appointment is created
     public String getAppointmentId() {
         return appointmentId;
     }
 
-    // patientId cannot be removed because it is used to link the appointment to the patient if it change its considered as new appointment
     public String getPatientId() {
         return patientId;
     }
 
-    // doctorId can be changed because it is possible to change the doctor for an appointment if the original doctor is unavailable
     public String getDoctorId() {
         return doctorId;
     }
@@ -54,12 +46,10 @@ public class Appointment {
         this.doctorId = doctorId;
     }
 
-    // cannot be changed after appointment is created
     public String getDate() {
         return date;
     }
 
-    // cannot be changed after appointment is created
     public String getTime() {
         return time;
     }
@@ -71,16 +61,15 @@ public class Appointment {
     public void setStatus(String status) {
         this.status = status;
     }
-
     public static final String[] STATUSES = {"BOOKED", "COMPLETED", "CANCELLED", "RESCHEDULED"};
 
     private static final ColumnValidator[] COLUMNS = {
-        ColumnType.TEXT,                                    // appointmentId
-        ColumnType.TEXT,                                    // patientId
-        ColumnType.TEXT,                                    // doctorId
-        ColumnType.DATE,                                    // date
-        ColumnType.TEXT,                                    // time
-        ColumnValidator.oneOf(Appointment.STATUSES)         // status
+        ColumnType.TEXT,
+        ColumnType.TEXT,
+        ColumnType.TEXT,
+        ColumnType.DATE,
+        ColumnType.TIME,
+        ColumnValidator.oneOf(Appointment.STATUSES)
     };
 
     public static ColumnValidator[] getColumns() {

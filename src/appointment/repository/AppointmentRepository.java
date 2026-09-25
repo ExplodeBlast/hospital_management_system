@@ -7,9 +7,6 @@ import appointment.model.Appointment;
 import common.constants.FileConstants;
 import common.utils.FileManager;
 
-/**
- * Reads and writes appointments.txt.
- */
 public class AppointmentRepository {
 
     private static final String FILE_PATH = FileConstants.APPOINTMENTS_FILE;
@@ -23,7 +20,7 @@ public class AppointmentRepository {
         List<Appointment> result = new ArrayList<>();
         for (String line : FileManager.readLines(FILE_PATH)) {
             Appointment appointment = Appointment.fromLine(line);
-            if (appointment == null) continue; // skip malformed row
+            if (appointment == null) continue;
             if (appointment.getPatientId().equals(patientId)) {
                 result.add(appointment);
             }
@@ -40,7 +37,7 @@ public class AppointmentRepository {
         List<Appointment> result = new ArrayList<>();
         for (String line : FileManager.readLines(FILE_PATH)) {
             Appointment appointment = Appointment.fromLine(line);
-            if (appointment == null) continue; // skip malformed row
+            if (appointment == null) continue;
             if (appointment.getDoctorId().equals(doctorId)) {
                 result.add(appointment);
             }
@@ -56,7 +53,7 @@ public class AppointmentRepository {
     public Appointment findById(String appointmentId) {
         for (String line : FileManager.readLines(FILE_PATH)) {
             Appointment appointment = Appointment.fromLine(line);
-            if (appointment == null) continue; // skip malformed row
+            if (appointment == null) continue;
             if (appointment.getAppointmentId().equals(appointmentId)) {
                 return appointment;
             }
@@ -74,7 +71,7 @@ public class AppointmentRepository {
         List<Appointment> result = new ArrayList<>();
         for (String line : FileManager.readLines(FILE_PATH)) {
             Appointment appointment = Appointment.fromLine(line);
-            if (appointment == null) continue; // skip malformed row
+            if (appointment == null) continue;
             if (appointment.getDoctorId().equals(doctorId) && appointment.getDate().equals(date)) {
                 result.add(appointment);
             }
@@ -92,11 +89,12 @@ public class AppointmentRepository {
     public boolean hasConflict(String doctorId, String date, String time) {
         for (String line : FileManager.readLines(FILE_PATH)) {
             Appointment appointment = Appointment.fromLine(line);
-            if (appointment == null) continue; // skip malformed row
+            if (appointment == null) continue;
             if (appointment.getDoctorId().equals(doctorId) &&
                 appointment.getDate().equals(date) &&
                 appointment.getTime().equals(time) &&
-                (appointment.getStatus().equals("BOOKED") || appointment.getStatus().equals("COMPLETED"))) {
+                (appointment.getStatus().equals("BOOKED") || appointment.getStatus().equals("RESCHEDULED")
+                        || appointment.getStatus().equals("COMPLETED"))) {
                 return true;
             }
         }
@@ -161,7 +159,7 @@ public class AppointmentRepository {
         List<Appointment> result = new ArrayList<>();
         for (String line : FileManager.readLines(FILE_PATH)) {
             Appointment appointment = Appointment.fromLine(line);
-            if (appointment == null) continue; // skip malformed row
+            if (appointment == null) continue;
             result.add(appointment);
         }
         return result;

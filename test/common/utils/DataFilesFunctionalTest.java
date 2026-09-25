@@ -1,6 +1,7 @@
 package common.utils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -16,6 +17,8 @@ import org.junit.jupiter.api.Test;
 
 import admin.model.Department;
 import admin.repository.DepartmentRepository;
+import billing.model.Billing;
+import billing.repository.BillingRepository;
 import common.constants.FileConstants;
 
 /**
@@ -83,6 +86,29 @@ class DataFilesFunctionalTest {
     }
 
     @Test
+    void doesNotRecreateTheDefaultAdminWhenAnotherAdminStillExists() {
+        FileManager.addLine(FileConstants.USERS_FILE,
+                "U007|boss|somehash|Boss|F|0123456789|boss@example.com|ADMIN");
+
+        boolean ok = DataFiles.ensureAdminUserExists();
+
+        assertTrue(ok);
+        assertEquals(1, FileManager.readLines(FileConstants.USERS_FILE).size(),
+                "Deleting U001 must not bring admin/admin back while another admin exists");
+    }
+
+    @Test
+    void doesNotCreateASecondAdminUsernameWhenAdminIsAlreadyTaken() {
+        FileManager.addLine(FileConstants.USERS_FILE,
+                "U002|Admin|somehash|Not An Admin|M|0123456789|someone@example.com|PATIENT");
+
+        boolean ok = DataFiles.ensureAdminUserExists();
+
+        assertFalse(ok, "With no admin and the username taken, the default admin cannot be created");
+        assertEquals(1, FileManager.readLines(FileConstants.USERS_FILE).size());
+    }
+
+    @Test
     void migrateBringsADepartmentRowInTheOldThreeColumnFormatBackToLife() {
         // departments.txt was departmentId|name|description before it grew a
         // doctorIds column. Such a row fails every parse, so the department
@@ -99,6 +125,48 @@ class DataFilesFunctionalTest {
         assertNotNull(loaded, "The migrated department must load again");
         assertEquals("Cardiology", loaded.getName());
         assertTrue(loaded.getDoctorIds().isEmpty());
+    }
+
+    @Test
+    void migrateGivesAnOldFiveColumnBillABlankDoctorId() throws IOException {
+        Files.deleteIfExists(Path.of(FileConstants.BILLING_FILE));
+        FileManager.addLine(FileConstants.BILLING_FILE, "B001|P001|80.0|0.0|80.0");
+        FileManager.addLine(FileConstants.BILLING_FILE, "B002|P001|90.0|0.0|90.0|U002");
+
+        assertTrue(DataFiles.migrate());
+        DataFiles.migrate();
+
+        assertEquals(List.of("B001|P001|80.0|0.0|80.0|", "B002|P001|90.0|0.0|90.0|U002"),
+                FileManager.readLines(FileConstants.BILLING_FILE));
+        Billing old = new BillingRepository().findById("B001");
+        assertNotNull(old, "The migrated bill must load again");
+        assertEquals("", old.getDoctorId());
+        for (SelfCheckIssue issue : DataFiles.selfCheck().getIssues()) {
+            assertFalse(issue.getfilePath().equals(FileConstants.BILLING_FILE), issue.getmessage());
+        }
+    }
+
+    @Test
+    void selfCheckFlagsAShiftOrAppointmentTimeThatIsNotHHmm() throws IOException {
+        Files.deleteIfExists(Path.of(FileConstants.DOCTOR_SHIFTS_FILE));
+        Files.deleteIfExists(Path.of(FileConstants.APPOINTMENTS_FILE));
+        FileManager.addLine(FileConstants.DOCTOR_SHIFTS_FILE, "SH001|U002|2030-01-01|09:00|12:00");
+        FileManager.addLine(FileConstants.DOCTOR_SHIFTS_FILE, "SH002|U002|2030-01-01|nine|12:00");
+        FileManager.addLine(FileConstants.DOCTOR_SHIFTS_FILE, "SH003|U002|someday|13:00|9:00");
+        FileManager.addLine(FileConstants.APPOINTMENTS_FILE, "A001|P001|U002|2030-01-01|09:30|BOOKED");
+        FileManager.addLine(FileConstants.APPOINTMENTS_FILE, "A002|P001|U002|2030-01-01|24:00|BOOKED");
+
+        List<String> problems = new ArrayList<>();
+        for (SelfCheckIssue issue : DataFiles.selfCheck().getIssues()) {
+            if (issue.getfilePath().equals(FileConstants.DOCTOR_SHIFTS_FILE)
+                    || issue.getfilePath().equals(FileConstants.APPOINTMENTS_FILE)) {
+                problems.add(issue.getfilePath() + ":" + issue.getlineNumber() + ":" + issue.getmessage());
+            }
+        }
+
+        assertEquals(4, problems.size(), problems.toString());
+        assertTrue(problems.get(0).contains(FileConstants.APPOINTMENTS_FILE + ":2:"), problems.toString());
+        assertTrue(problems.get(1).contains("'nine'"), problems.toString());
     }
 
     @Test

@@ -2,40 +2,37 @@ package auth.service;
 
 import java.util.Arrays;
 
-import admin.model.AdminStaff;
 import audit.service.AuditService;
 import common.constants.FileConstants;
-import doctor.model.Doctor;
-import medicalrecord.model.MedicalManager;
-import patient.model.Patient;
+import common.session.SessionManager;
 import shared.model.User;
 import shared.repository.UserRepository;
 import shared.service.CreateNewID;
+import shared.validation.Validator;
 
 /**
  * Handles logging in and registering users, and the password hashing behind both.
  */
 public class AuthenticationService {
-    
+
     private final UserRepository userRepository = new UserRepository();
 
     /**
-     * Authenticates a user based on their user ID and password.
-     * @param userId The user ID of the user attempting to log in.
+     * Authenticates a user based on their user ID or username and password.
+     * @param userIdOrUsername The user ID or username of the user attempting to log in.
      * @param password The password provided by the user.
      * @return The authenticated User object if credentials are valid, null otherwise.
      */
-    public User login (String userId, char[] password){
-        User user = userRepository.findById(userId);
-
-        if (user == null){
-            return null;
+    public User login (String userIdOrUsername, char[] password){
+        User user = userRepository.findById(userIdOrUsername);
+        if (user == null) {
+            user = findByUsernameIgnoreCase(userIdOrUsername);
         }
 
         String typedPassword = new String(password);
         Arrays.fill(password, '0');
 
-        if (!matches(typedPassword, user.getPassword())){
+        if (user == null || !matches(typedPassword, user.getPassword())){
             return null;
         }
 
@@ -48,37 +45,63 @@ public class AuthenticationService {
      * @return The newly registered User object if registration is successful, null otherwise.
      */
     public User register(User user) {
+        String role = user.getRole() == null ? "" : user.getRole().toUpperCase();
+        if (!role.equals("PATIENT")) {
+            SessionManager.requireRole("ADMIN");
+        }
+
+        checkUserDetails(null, user.getUsername(), user.getFullName(), user.getGender(), user.getPhone(), user.getEmail());
+        if (!Validator.isValidPassword(user.getPassword())) {
+            throw new IllegalArgumentException("Password must be at least " + Validator.MIN_PASSWORD_LENGTH + " characters.");
+        }
+
         String id = CreateNewID.newID(FileConstants.USERS_FILE, "U");
-        if (userRepository.findById(id) != null) {
+        User newUser = User.create(id, user.getUsername().trim(), EncryptionService.hash(user.getPassword()),
+                user.getFullName().trim(), user.getGender(), user.getPhone().trim(), user.getEmail().trim(), role);
+        if (newUser == null) {
+            throw new IllegalArgumentException("Unknown role: " + user.getRole());
+        }
+
+        if (!userRepository.addUser(newUser)) {
             return null;
         }
 
-        if (userRepository.findByEmail(user.getEmail()) != null) {
-            return null;
+        User actor = SessionManager.getCurrentUser();
+        if (actor == null) {
+            new AuditService().logActivity(newUser, "User registered.");
+        } else {
+            new AuditService().logActivity(actor, "Created " + role + " user " + id + ".");
+        }
+        return newUser;
+    }
+
+    public void checkUserDetails(String userId, String username, String fullName, String gender, String phone, String email) {
+        if (Validator.isEmpty(username) || Validator.isEmpty(fullName) || Validator.isEmpty(phone)
+                || Validator.isEmpty(email) || Validator.isEmpty(gender)) {
+            throw new IllegalArgumentException("All fields must be filled.");
+        }
+        if (username.trim().matches("^[Uu]\\d+$")) {
+            throw new IllegalArgumentException("Username cannot look like a user ID (for example U001).");
+        }
+        if (!Validator.isValidPhone(phone.trim())) {
+            throw new IllegalArgumentException("Please enter a valid phone number (7 to 15 digits).");
+        }
+        if (!Validator.isValidEmail(email.trim())) {
+            throw new IllegalArgumentException("Please enter a valid email address.");
+        }
+        if (!Arrays.asList(User.GENDERS).contains(gender)) {
+            throw new IllegalArgumentException("Gender must be M or F.");
         }
 
-        String hashed = EncryptionService.hash(user.getPassword());
-        String role = user.getRole().toUpperCase();
-
-        User newUser;
-        switch (role) {
-            case "DOCTOR":
-                newUser = new Doctor(id, user.getUsername(), hashed, user.getFullName(), user.getGender(), user.getPhone(), user.getEmail(), role);
-                break;
-            case "PATIENT":
-                newUser = new Patient(id, user.getUsername(), hashed, user.getFullName(), user.getGender(), user.getPhone(), user.getEmail(), role);
-                break;
-            case "ADMIN":
-                newUser = new AdminStaff(id, user.getUsername(), hashed, user.getFullName(), user.getGender(), user.getPhone(), user.getEmail(), role);
-                break;
-            case "MANAGER":
-                newUser = new MedicalManager(id, user.getUsername(), hashed, user.getFullName(), user.getGender(), user.getPhone(), user.getEmail(), role);
-                break;
-            default:
-                return null;
+        for (User other : userRepository.findAll()) {
+            if (other.getUserID().equals(userId)) continue;
+            if (other.getUsername().equalsIgnoreCase(username.trim())) {
+                throw new IllegalArgumentException("Another user already uses that username.");
+            }
+            if (other.getEmail().equalsIgnoreCase(email.trim())) {
+                throw new IllegalArgumentException("Another user already uses that email address.");
+            }
         }
-
-        return userRepository.addUser(newUser) ? newUser : null;
     }
 
     /**
@@ -89,6 +112,10 @@ public class AuthenticationService {
      * @return true if the password was changed, false if the current password was wrong.
      */
     public boolean changePassword(User user, String currentPassword, String newPassword) {
+        SessionManager.requireRole(User.ROLES);
+        if (!Validator.isValidPassword(newPassword)) {
+            throw new IllegalArgumentException("New password must be at least " + Validator.MIN_PASSWORD_LENGTH + " characters.");
+        }
         if (!matches(currentPassword, user.getPassword())) {
             return false;
         }
@@ -108,11 +135,15 @@ public class AuthenticationService {
      */
     public boolean matches (String plainText, String hashed){
         String hashedPlainText = EncryptionService.hash(plainText);
+        return hashedPlainText.equals(hashed);
+    }
 
-        if (!hashedPlainText.equals(hashed)){
-            return false;
-        } else {
-            return true;
+    private User findByUsernameIgnoreCase(String username) {
+        for (User user : userRepository.findAll()) {
+            if (user.getUsername().equalsIgnoreCase(username)) {
+                return user;
+            }
         }
+        return null;
     }
 }

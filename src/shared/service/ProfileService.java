@@ -1,6 +1,8 @@
 package shared.service;
 
 import audit.service.AuditService;
+import auth.service.AuthenticationService;
+import common.session.SessionManager;
 import shared.model.User;
 import shared.repository.UserRepository;
 
@@ -11,6 +13,12 @@ import shared.repository.UserRepository;
 public class ProfileService {
 
     private final UserRepository userRepository = new UserRepository();
+    private final AuthenticationService authService = new AuthenticationService();
+
+    public void validateProfile(User user, String fullName, String username, String phone, String email, String gender) {
+        SessionManager.requireRole(User.ROLES);
+        authService.checkUserDetails(user.getUserID(), username, fullName, gender, phone, email);
+    }
 
     /**
      * Saves the editable profile fields. The user ID, password and role never
@@ -21,12 +29,12 @@ public class ProfileService {
      * @param phone The new phone number.
      * @param email The new email address.
      * @param gender The new gender (M or F).
-     * @return true if the profile was saved; false if the email is already used
-     *         by someone else, or the user is not in the file.
+     * @return true if the profile was saved; false if the user is not in the file.
      */
     public boolean updateProfile(User user, String fullName, String username, String phone, String email, String gender) {
-        if (emailBelongsToAnotherUser(user, email)) {
-            return false;   // registration rejects a duplicate email, so an edit must too
+        validateProfile(user, fullName, username, phone, email, gender);
+        if (!SessionManager.getCurrentUser().getUserID().equals(user.getUserID())) {
+            throw new SecurityException("You can only edit your own profile.");
         }
 
         user.setFullName(fullName.trim());
@@ -43,14 +51,18 @@ public class ProfileService {
     }
 
     /**
-     * Checks whether an email address is already taken by a different user, so
-     * the screen can say why a save was refused instead of just failing.
+     * Checks whether an email address is already taken by a different user.
      * @param user The user being edited.
      * @param email The email address they want to use.
      * @return true if another user already has this email.
      */
     public boolean emailBelongsToAnotherUser(User user, String email) {
-        User owner = userRepository.findByEmail(email.trim());
-        return owner != null && !owner.getUserID().equals(user.getUserID());
+        SessionManager.requireRole(User.ROLES);
+        for (User owner : userRepository.findAll()) {
+            if (owner.getEmail().equalsIgnoreCase(email.trim()) && !owner.getUserID().equals(user.getUserID())) {
+                return true;
+            }
+        }
+        return false;
     }
 }

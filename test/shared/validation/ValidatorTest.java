@@ -44,4 +44,25 @@ class ValidatorTest {
         assertFalse(Validator.isValidPositiveNumber("-0.01"));
         assertFalse(Validator.isValidPositiveNumber("NaN"));
     }
+
+    @Test
+    void isValidPasswordNeedsAtLeastSixCharacters() {
+        assertFalse(Validator.isValidPassword(null));
+        assertFalse(Validator.isValidPassword(""));
+        assertFalse(Validator.isValidPassword("12345"));
+        assertTrue(Validator.isValidPassword("123456"));
+    }
+
+    @Test
+    void isValidTimeOnlyAcceptsHHmm() {
+        assertTrue(Validator.isValidTime("00:00"));
+        assertTrue(Validator.isValidTime("09:30"));
+        assertTrue(Validator.isValidTime("23:59"));
+        assertFalse(Validator.isValidTime(null));
+        assertFalse(Validator.isValidTime("nine"));
+        assertFalse(Validator.isValidTime("9:30"));
+        assertFalse(Validator.isValidTime("24:00"));
+        assertFalse(Validator.isValidTime("09:60"));
+        assertFalse(Validator.isValidTime("09:30:00"));
+    }
 }

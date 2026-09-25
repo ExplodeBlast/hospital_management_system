@@ -30,7 +30,7 @@ writing any code.
 | Doc | Read it when… |
 | --- | --- |
 | [code-guidelines.md](contributing/code-guidelines.md) | Before writing code, always. Naming, method size, error handling, and the anti-overengineering rules (no build tool, no needless interfaces or patterns). |
-| [using-shared-code.md](contributing/using-shared-code.md) | You're Member 2, 3 or 4 starting your module. How to call `AuditService` and `NotificationService` and when, the repository/service templates to copy, and the flat-file rules that silently eat your data if you break them. |
+| [using-shared-code.md](contributing/using-shared-code.md) | You're writing or changing a service. How to call `requireRole`, `AuditService` and `NotificationService` and when, which exception to throw, how IDs are issued, the repository/service templates to copy, and the flat-file rules that silently eat your data if you break them. |
 | [testing.md](contributing/testing.md) | You're writing or running the functional tests, or wondering why they use a sandboxed `data/` folder instead of mocks. |
 | [ci-cd.md](contributing/ci-cd.md) | The GitHub Actions build failed, or you need to change what CI runs. |
 | [CONTRIBUTING.md](../.github/CONTRIBUTING.md) | You're opening a pull request — branch protection, required approvals, and status checks. Lives in `.github/` so GitHub links it automatically. |
@@ -44,6 +44,7 @@ relevant page when you're about to touch that area.
 | --- | --- |
 | [file-manager.md](internals/file-manager.md) | You're calling or changing `FileManager` — all four operations (`readLines`, `addLine`, `editLine`, `deleteLine`), the `joinLine`/`splitLine` pair and how they escape `\|` in free text, the per-file locking model, and which writes are crash-safe. |
 | [validation.md](internals/validation.md) | You're defining or changing a data file's column schema, or working with `ColumnValidator` / `ColumnType`. |
+| [dashboard-routing.md](internals/dashboard-routing.md) | You're adding a page to a dashboard or touching what happens after login — `DashboardRouter`, `BaseDashboard`'s `addPage`/`showPage`, and logout. |
 | [diagrams/file-manager-flow.html](internals/diagrams/file-manager-flow.html) | You want a visual walkthrough of `FileManager`'s control flow. Open in a browser. |
 | [diagrams/notification-flow.html](internals/diagrams/notification-flow.html) | You want to trace `notifications.txt` through the full call stack. Open in a browser. |
 
@@ -53,9 +54,8 @@ relevant page when you're about to touch that area.
 are guides for changes still to make, kept separate so they're never mistaken for
 reference docs.
 
-| Doc | Read it when… |
-| --- | --- |
-| [dashboard-routing.md](todo/dashboard-routing.md) | You're building what happens after login — the shared dashboard base, the four role dashboards, role→window routing, and the logout/window lifecycle. Start here: it's what unblocks Members 2–4. |
+Nothing at the moment. `dashboard-routing.md` was built and now lives in
+[internals/](#internals).
 
 ---
 

@@ -1,0 +1,167 @@
+@startuml class-domain
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #F8F9FB
+  BorderColor #333
+}
+hide empty methods
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 45
+
+abstract class User {
+  - userID : String
+  - username : String
+  - password : String
+  - fullName : String
+  - gender : String
+  - phone : String
+  - email : String
+  - role : String
+  + getUserID() : String
+  + setPhone(phone : String)
+  + toLine() : String
+  + {static} fromLine(line : String) : User
+  + {static} create(userID, ..., role : String) : User
+  + {abstract} getDashboardTitle() : String
+}
+class AdminStaff {
+  + getDashboardTitle() : String
+}
+class MedicalManager {
+  + getDashboardTitle() : String
+}
+class Doctor {
+  + getDashboardTitle() : String
+}
+class Patient {
+  + getDashboardTitle() : String
+}
+User <|-- AdminStaff
+User <|-- MedicalManager
+User <|-- Doctor
+User <|-- Patient
+
+class Appointment {
+  - appointmentId : String
+  - patientId : String
+  - doctorId : String
+  - date : String
+  - time : String
+  - status : String
+  + toLine() : String
+}
+class MedicalRecord {
+  - recordId : String
+  - patientId : String
+  - doctorId : String
+  - visitDate : String
+  - vitalSigns : String
+  - diagnosis : String
+  - consultNotes : String
+  - prescription : String
+  - labRequests : String
+  - imagingRequests : String
+  + getXRayRequest() : String
+  + getOtherImagingRequest() : String
+}
+class Prescription {
+  - prescriptionId : String
+  - recordId : String
+  - medicine : String
+  - dosage : String
+  - duration : String
+  - notes : String
+}
+class Billing {
+  - billId : String
+  - patientId : String
+  - consultFee : double
+  - insuranceDeduction : double
+  - finalAmount : double
+  - doctorId : String
+}
+class Feedback {
+  - patientId : String
+  - doctorId : String
+  - rating : int
+  - comment : String
+}
+class Department {
+  - departmentId : String
+  - name : String
+  - description : String
+  - doctorIds : List<String>
+}
+class Ward {
+  - wardId : String
+  - name : String
+  - capacity : int
+  - occupancy : int
+}
+class Facility {
+  - facilityId : String
+  - type : FacilityType
+  - name : String
+  - status : String
+}
+enum FacilityType {
+  CONSULTATION_ROOM
+  LAB
+  XRAY_ROOM
+  - label : String
+  - idPrefix : String
+  + getLabel() : String
+  + getIdPrefix() : String
+}
+class Insurance {
+  - insuranceId : String
+  - name : String
+  - coverage : double
+}
+class ConsultationRate {
+  - doctorId : String
+  - amount : double
+}
+class DoctorManagerAssignment {
+  - doctorId : String
+  - managerId : String
+}
+class DoctorShift {
+  - shiftId : String
+  - doctorId : String
+  - day : String {yyyy-MM-dd}
+  - startTime : String
+  - endTime : String
+}
+class Notification {
+  - notificationId : String
+  - recipientUserId : String
+  - type : String
+  - message : String
+  - timestamp : String
+  - read : boolean
+}
+
+Patient "1" -- "0..*" Appointment : books >
+Doctor "1" -- "0..*" Appointment : attends >
+Doctor "1" -- "0..*" MedicalRecord : writes >
+Patient "1" -- "0..*" MedicalRecord : has >
+MedicalRecord "1" -- "0..*" Prescription : includes >
+Patient "1" -- "0..*" Billing : pays >
+Doctor "1" -- "0..*" Billing : bills >
+Billing ..> Insurance : deducts by
+Billing ..> ConsultationRate : fee from
+Patient "1" -- "0..*" Feedback : gives >
+Feedback "0..*" -- "1" Doctor : rates >
+Department "1" o-- "0..*" Doctor : assigned
+Doctor "1" -- "0..*" DoctorShift : rostered
+Doctor "1" -- "0..1" ConsultationRate : charges
+MedicalManager "0..1" -- "0..*" Doctor : manages >
+(MedicalManager, Doctor) .. DoctorManagerAssignment
+Facility --> FacilityType
+Ward -[hidden]right- Facility
+Notification -[hidden]down- Ward
+DoctorShift -[hidden]right- Ward
+User "1" -- "0..*" Notification : receives >
+@enduml
