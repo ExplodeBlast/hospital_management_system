@@ -125,7 +125,7 @@ If you did the one-time setup above, skip the `curl` and use
 `../junit-console.jar`.
 
 `--scan-classpath` runs every test class under `test/` — the full suite, not
-one module. At the time of writing that is **251 tests in 31 classes**, all
+one module. At the time of writing that is **254 tests in 31 classes**, all
 passing. Run all of it before a PR: a change to one service often breaks
 another module's test, because services call each other.
 

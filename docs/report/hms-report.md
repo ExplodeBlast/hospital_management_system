@@ -474,7 +474,7 @@ Beyond Table 1.0 of the brief, the group added the following:
 - **Notification inbox.** Every user has a notification inbox with unread markers, backed by `NotificationService`, ready for any module to send a message to a user.
 - **Start-up self-check and migration.** Every data file is created if missing, migrated if it is in an older layout, and validated column by column before the login window opens; problems are listed with the file and line number.
 - **Reusable CRUD panel.** Ten admin screens share `CrudTablePanel`, so a new management screen only supplies its column names, a row loader and three callbacks.
-- **Automated tests and continuous integration.** 251 JUnit 5 tests cover the services and repositories and run on GitHub Actions on every push, which is how the group verified each branch before merging it.
+- **Automated tests and continuous integration.** 254 JUnit 5 tests cover the services and repositories and run on GitHub Actions on every push, which is how the group verified each branch before merging it.
 
 # Limitations and Conclusion
 

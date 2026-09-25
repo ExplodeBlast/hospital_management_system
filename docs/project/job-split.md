@@ -138,7 +138,9 @@ How it works now: [../internals/dashboard-routing.md](../internals/dashboard-rou
         It used to show the warning and stop there.
       - The default admin is created only when there is no ADMIN at all, and
         not if its username or email is already taken.
-      - Test suite now 251 tests, all passing.
+      - `NotificationService` refuses blank notifications, needs someone logged
+        in to send, and only lets a user read or mark their own inbox.
+      - Test suite now 254 tests, all passing.
       Files changed in other members' folders are listed under each member below.
 
 ### Admin Module (now owned by Member 1)
