@@ -74,16 +74,18 @@ the UI once the stubs land.
 * [x] Base classes (`User` → `AdminStaff`/`Doctor`/`Patient`/`MedicalManager`)
 * [x] File storage framework (`FileManager`, `DataFiles`)
 * [x] Validation framework (`Validator`, `ColumnValidator`, `ColumnType`, `DataFiles.selfCheck`)
-* [x] Model-owned column layout — all 13 models own their `COLUMNS`/`fromLine`/`toLine`
-* [x] Session management (`SessionManager`)
-* [x] ID generator (`shared/service/CreateNewID.java`)
+* [x] Model-owned column layout — every model owns its `COLUMNS`/`fromLine`/`toLine`
+* [x] Session management (`SessionManager`), including `requireRole` for the
+      role check at the start of service methods
+* [x] ID generator (`shared/service/CreateNewID.java`) — never reuses an ID; the
+      last one issued per file is kept in `data/id_counters.txt`
 * [x] Login, Register, Logout (`AuthenticationService`, `LoginFrame`, `RegisterFrame`)
 * [x] Notification System (`notification/` — model, repository, service, `NotificationFrame`)
 * [x] Activity Log (`audit/` — wired into `LoginFrame` and `RegisterFrame`)
 
 ### Phase 2 — Unblock the other members ✅
 
-Full guide: [../todo/dashboard-routing.md](../todo/dashboard-routing.md)
+How it works now: [../internals/dashboard-routing.md](../internals/dashboard-routing.md)
 
 * [x] `shared/ui/BaseDashboard` — header, notifications, logout, plus `addPage`/`showPage` for subclasses
 * [x] Stub dashboard frames for the four roles, in each owner's `ui/` folder
@@ -126,12 +128,32 @@ Full guide: [../todo/dashboard-routing.md](../todo/dashboard-routing.md)
 * [x] Git repository management & final merge — `feature/patient`, `DOCTOR`
       and `Revenue-and-report` merged into `master`; `manager` was a subset of
       `Revenue-and-report` and is dropped.
+* [x] Permission and validation pass across every module:
+      - Service methods start with `SessionManager.requireRole(...)` and,
+        where it matters, an ownership check (a patient's own appointments and
+        bills, a doctor's own records, a manager's own doctors).
+      - Rules moved out of screens into services. A broken rule throws
+        `IllegalArgumentException` with the message the screen shows.
+      - `Main` opens the login window even when the self-check finds issues.
+        It used to show the warning and stop there.
+      - The default admin is created only when there is no ADMIN at all, and
+        not if its username or email is already taken.
+      - Test suite now 251 tests, all passing.
+      Files changed in other members' folders are listed under each member below.
 
 ### Admin Module (now owned by Member 1)
 
 Admin features moved here from Member 4 — see below.
 
-* [x] CRUD users — `admin/ui/UserManagement.java`
+* [x] Admin service layer — `admin/service/`: `UserService`, `WardService`,
+      `FacilityService`, `ConsultationRateService`, `InsuranceService`,
+      `DepartmentService`, `DoctorManagerService`. The `admin/ui/` panels now
+      only build the form, call the service and show its message.
+* [x] CRUD users — `admin/ui/UserManagement.java`. Deleting a user who has
+      appointments, medical records, bills (as patient or as the billing
+      doctor) or feedback is refused. Otherwise
+      their consultation rate, department membership, manager assignment and
+      shifts are removed with them.
 * [x] CRUD departments — `admin/ui/DepartmentManagement.java`
 * [x] CRUD wards — `admin/ui/WardManagement.java`
 * [x] Assign doctors — `admin/ui/DoctorDepartmentManagement.java`. Stored as a
@@ -143,7 +165,15 @@ Admin features moved here from Member 4 — see below.
       empty on disk, so growing its own column layout was the lower-risk move.
 * [x] Consultation rates — `admin/ui/ConsultationRateManagement.java`. Keyed
       by doctorId rather than a generated ID — "Add" picks a doctor who
-      doesn't have a rate yet instead of creating a new record.
+      doesn't have a rate yet instead of creating a new record. A new doctor's
+      rate is entered on the Add User form, and a doctor's rate can't be
+      deleted, only edited.
+* [x] Assign doctors to managers — `admin/ui/DoctorManagerManagement.java`
+      (Doctor Managers page). Stored in its own `doctor_managers.txt`
+      (`doctorId|managerId`, model `DoctorManagerAssignment`, repository
+      `DoctorManagerRepository`). A doctor has at most one manager. A manager
+      sees and edits only their assigned doctors' shifts, and
+      `DoctorManagerService` lets a manager list only their own doctors.
 * [x] Insurance — `admin/ui/InsuranceManagement.java`
 * [x] Shift management — built by Member 4 as the Doctor Shifts page on
       `manager/ui/ManagerDashboard`, which is where the requirements put it.
@@ -157,7 +187,12 @@ Admin features moved here from Member 4 — see below.
 
 ### Extra Features
 
-* [x] Duplicate username validation (`AuthenticationService.register`)
+* [x] Duplicate username and email validation, ignoring case
+      (`AuthenticationService.checkUserDetails`, used by register, Admin's
+      user form and the Profile dialog)
+* [x] Log in by user ID or username. A username that looks like an ID
+      (`^[Uu]\d+$`) is refused so the two can't clash.
+* [x] Password of at least 6 characters (`Validator.isValidPassword`)
 * [x] Startup data-file self-check (`DataFiles.selfCheck`, reported by `Main`)
 * [ ] Low stock notification trigger — needs Member 3's inventory
 
@@ -184,24 +219,31 @@ shared/model/          User   (the four role subclasses now live in their owning
                               medicalrecord/model, Patient in patient/model)
 shared/repository/     UserRepository
 shared/service/        CreateNewID, ProfileService
-shared/ui/             BaseDashboard, ProfilePanel, CrudTablePanel
+shared/ui/             BaseDashboard, ProfilePanel, CrudTablePanel, Forms, UiHelpers
                        (CrudTablePanel is the reusable Add/Edit/Delete table +
                        toolbar every Admin screen below is built on)
-shared/validation/     Validator, ColumnValidator, ColumnType (+ ColumnType.ANY,
-                       added for Department's doctorIds column — a value with
-                       no format constraint, including empty)
+shared/validation/     Validator, ColumnValidator, ColumnType (+ ColumnType.TIME,
+                       strict HH:mm, and ColumnType.ANY
+                       for optional columns — Department's doctorIds,
+                       MedicalRecord's prescription/lab/imaging, Prescription's
+                       notes)
 
 auth/service/          AuthenticationService, EncryptionService
 auth/ui/               LoginFrame, RegisterFrame, DashboardRouter
 
 admin/model/           Department (now also carries doctorIds), Ward,
-                       ConsultationRate, Insurance, Facility, FacilityType
+                       ConsultationRate, Insurance, Facility, FacilityType,
+                       DoctorManagerAssignment
 admin/repository/      DepartmentRepository, WardsRepository, InsuranceRepository,
-                       ConsultationRateRepository, FacilityRepository
-admin/ui/               AdminDashboard.java, UserManagement, DepartmentManagement,
+                       ConsultationRateRepository, FacilityRepository,
+                       DoctorManagerRepository
+admin/service/         UserService, WardService, FacilityService,
+                       ConsultationRateService, InsuranceService,
+                       DepartmentService, DoctorManagerService
+admin/ui/              AdminDashboard.java, UserManagement, DepartmentManagement,
                        WardManagement, InsuranceManagement,
                        ConsultationRateManagement, DoctorDepartmentManagement,
-                       FacilityManagement
+                       DoctorManagerManagement, FacilityManagement
 
 notification/          Notification, NotificationRepository,
                        NotificationService, NotificationFrame
@@ -210,7 +252,11 @@ audit/                 Audit, AuditRepository, AuditService
 
 Admin data files: `departments.txt` (now `departmentId|name|description|doctorIds`),
 `wards.txt`, `consultation_rates.txt`, `insurance.txt`,
-`facilities.txt` (`facilityId|type|name|status`)
+`facilities.txt` (`facilityId|type|name|status`),
+`doctor_managers.txt` (`doctorId|managerId`)
+
+Shared data file: `id_counters.txt` (`filePath|prefix|lastNumber`, written only
+by `CreateNewID`)
 
 ### Dropped from the plan
 
@@ -236,20 +282,31 @@ and needs no UI at all.
       `BaseDashboard`. Every field it edits lives on `User`, so there is nothing
       patient-specific to add. Don't build a second one.
 * [x] View doctors — `ViewDoctorsPanel`
-* [x] Book appointment — `BookAppointmentPanel`
+* [x] Book appointment — `BookAppointmentPanel`. Shows the doctor's shifts
+      for the chosen date.
 * [x] Cancel appointment — `ViewAppointmentsPanel`
 * [x] Reschedule appointment — `ViewAppointmentsPanel` "Reschedule Selected"
-* [x] Appointment conflict checking — `AppointmentRepository.hasConflict`
-      (BOOKED, RESCHEDULED and COMPLETED all hold their slot)
+* [x] Appointment conflict checking — in `AppointmentService`. Every
+      appointment is 30 minutes (`AppointmentService.SLOT_MINUTES`), so two
+      appointments less than 30 minutes apart clash: for the doctor, any that
+      isn't CANCELLED; for the patient, BOOKED or RESCHEDULED ones.
+* [x] View bills — `ViewBillsPanel` (My Bills), through `PatientService.getMyBills`
 * [x] View prescriptions *(read-only view of Member 3's data)* — `ViewPrescriptionsPanel`
 * [x] View medical history *(read-only view of Member 3's data)* — `ViewMedicalHistoryPanel`
-* [x] Give ratings (`Feedback`) — `RateDoctorPanel`
+* [x] Give ratings (`Feedback`) — `RateDoctorPanel`. Rules are in
+      `FeedbackService`: rating 1–5, comment required, only a doctor you've had
+      a COMPLETED appointment with, and rating the same doctor again replaces
+      the old feedback.
 
 ### Extra Features
 
 * [x] Duplicate patient ID validation — `PatientService.isPatientIdUnique`
-* [x] Consultation date validation — `PatientService.isValidConsultationDate`
-      (format only; no future-date check yet)
+* [x] Appointment date validation — in `AppointmentService` (booking and
+      rescheduling): a real date and time (`YYYY-MM-DD`, `HH:MM`), in the
+      future, the whole 30-minute slot inside one of the doctor's shifts, and
+      not clashing with the doctor's or the patient's other appointments.
+      Rescheduling to the same date and time is refused with its own message.
+      `PatientService.isValidConsultationDate` was removed.
 * [ ] Appointment Statistics report
 * [ ] Bonus UI (search/sort/filter, confirmation dialogs) — cancel asks to confirm; no search/sort
 
@@ -271,6 +328,38 @@ patient/ui/PatientDashboard.java, ViewDoctorsPanel, BookAppointmentPanel,
 
 Data files: `appointments.txt`, `feedback.txt`
 
+### Changed on your behalf — read before pulling
+
+Part of the permission and validation pass (Member 1). Not committed yet.
+
+```
+appointment/model/Appointment.java           time column is ColumnType.TIME
+appointment/service/AppointmentService.java  requireRole on every method; 30-minute slots and
+                                             the booking/reschedule rules above; cancel and reschedule only your own
+                                             appointment; new getDoctorShifts(doctorId, date);
+                                             throws IllegalArgumentException instead of null
+patient/service/FeedbackService.java         the rating rules above; new getDoctorsToRate
+patient/service/PatientService.java          feedback methods moved to FeedbackService;
+                                             getPatientAppointments -> AppointmentService;
+                                             isValidConsultationDate removed; new getMyBills;
+                                             getAvailableDoctors via UserRepository
+patient/ui/BookAppointmentPanel.java         no FileManager; shows the doctor's shifts and the
+                                             30-minute slot length; shows the service's error
+                                             message
+patient/ui/PatientDashboard.java             My Bills page and button
+patient/ui/RateDoctorPanel.java              doctor list from FeedbackService.getDoctorsToRate
+patient/ui/ViewAppointmentsPanel.java        Cancel/Reschedule enabled only for BOOKED or
+                                             RESCHEDULED rows; shows service messages
+patient/ui/ViewDoctorsPanel.java             no FileManager; doctors from PatientService
+patient/ui/ViewBillsPanel.java               new
+```
+
+Book Appointment, My Appointments, Rate Doctor and My Bills reload their data
+when shown.
+
+Tests: `AppointmentServiceFunctionalTest` and `PatientServiceFunctionalTest`
+changed; `FeedbackServiceFunctionalTest` and `patient/ui/PatientPanelsConstructionTest` are new.
+
 ---
 
 # Member 3 — Doctor Module
@@ -287,10 +376,18 @@ through `recordId` — read the model before you start.
       doctor-specific to add. Don't build a second one.
 * [x] View appointments *(reads Member 2's data)* — `DoctorAppointmentsPanel`
 * [x] Consultation notes — `DoctorConsultationPanel`
-* [x] Vital signs — `DoctorConsultationPanel`
-* [x] Prescription — `DoctorConsultationPanel` (optional section of the same form)
+* [x] Vital signs — `DoctorConsultationPanel`. Four fields (systolic,
+      diastolic, temperature, heart rate), range-checked by
+      `MedicalRecordService.formatVitalSigns` and stored as
+      `BP 120/80, Temp 36.8C, HR 72`.
+* [x] Prescription — `DoctorConsultationPanel`. Add Medicine puts each one in a
+      table, so a consultation can prescribe several (or none). The record's
+      `prescription` column holds the linked prescription IDs, `;` separated.
 * [x] Lab request — `DoctorConsultationPanel`
-* [x] Imaging request — `DoctorConsultationPanel` (one field covers imaging and X-ray)
+* [x] X-ray request — `DoctorConsultationPanel`, its own field
+* [x] Imaging request — `DoctorConsultationPanel`, its own field. Both go in
+      `imagingRequests` as `X-Ray: …; Imaging: …`; `MedicalRecord.getXRayRequest`
+      and `getOtherImagingRequest` split them back out.
 * [ ] Medicine inventory deduction — needs the inventory below first
 
 ### Extra Features
@@ -328,6 +425,38 @@ patient's bill — see Member 1's integration notes.
 
 Data files: `medical_records.txt`, `prescriptions.txt`, `medicine_inventory.txt`
 
+### Changed on your behalf — read before pulling
+
+Part of the permission and validation pass (Member 1). Not committed yet.
+
+```
+doctor/service/DoctorAppointmentService.java   requireRole("DOCTOR"); a future appointment
+                                               can't be consulted; new checkReadyForConsultation
+                                               refuses if Admin hasn't set your rate
+doctor/ui/DoctorAppointmentsPanel.java         Start Consultation runs that check first
+doctor/ui/DoctorConsultationPanel.java         structured vitals; separate X-Ray and Imaging;
+                                               medicines table; visit date is today;
+                                               rollback covers every prescription
+doctor/ui/DoctorDashboard.java                 New Consultation opens My Appointments with a hint
+doctor/ui/DoctorHistoryPanel.java              X-Ray, Imaging and Prescriptions columns
+medicalrecord/model/MedicalRecord.java         prescription/labRequests/imagingRequests are
+                                               ColumnType.ANY; X-Ray/Imaging label helpers
+medicalrecord/repository/MedicalRecordRepository.java   new update(old, new)
+medicalrecord/service/MedicalRecordService.java         role and ownership checks; vitals
+                                               format; visit date not in the future; patient
+                                               must exist and have a BOOKED, RESCHEDULED or
+                                               COMPLETED appointment with you dated today or
+                                               earlier; X-Ray/Imaging text can't contain `;`,
+                                               `X-Ray:` or `Imaging:`; createRecordForToday;
+                                               formatImagingRequests; linkPrescriptions
+prescription/model/Prescription.java           notes is ColumnType.ANY
+prescription/service/PrescriptionService.java  role and ownership checks;
+                                               validatePrescriptionDetails is now public
+```
+
+Tests: `DoctorAppointmentServiceFunctionalTest`, `DoctorPanelsConstructionTest`,
+`MedicalRecordServiceFunctionalTest` and `PrescriptionServiceFunctionalTest` changed.
+
 ---
 
 # Member 4 — Manager Module
@@ -340,9 +469,20 @@ exists.
 ### Medical Manager
 
 * [x] Reports — `ManagerDashboard` Reports page: three Swing tables
-      (hospital summary, doctor ratings, department statistics)
-* [x] Revenue — `ManagerDashboard` Revenue page
-* [x] Doctor shifts — `ManagerDashboard` Doctor Shifts page
+      (hospital summary, doctor ratings, department statistics). Cancelled
+      appointments are not counted; appointments, shifts, ratings and
+      department counts of deleted doctors are ignored; unreadable shift rows
+      are skipped. The department table ends with an
+      "All departments" row.
+* [x] Revenue — `ManagerDashboard` Revenue page. Revenue is the total billed
+      (consultation fees), split into paid by insurance and paid by patients,
+      with a per-bill table underneath.
+* [x] Doctor shifts — `ManagerDashboard` Doctor Shifts page. The doctor is
+      picked from a list of the manager's assigned doctors, and only their
+      shifts are shown. A shift can't start in the past (date and time
+      together), must end after it starts (strict `HH:mm`), and must not
+      overlap that doctor's other shifts that day. Unreadable rows are left
+      out of the roster.
 * [x] Departments — reuses `admin/ui/DepartmentManagement` (the requirements
       list department CRUD under the Manager too)
 
@@ -372,6 +512,41 @@ report/HospitalReport.java, ReportService.java, DoctorRating.java,
 ```
 
 Data files: `doctor_shifts.txt`, `billing.txt`
+
+### Changed on your behalf — read before pulling
+
+Part of the permission and validation pass (Member 1). Not committed yet.
+
+```
+manager/model/DoctorShift.java               day is ColumnType.DATE, start/end ColumnType.TIME
+manager/service/DoctorShiftService.java      requireRole; shift rules above; managers limited
+                                             to their assigned doctors; new getDoctorsForManager
+                                             and deleteShiftsForDoctor (used when Admin deletes
+                                             a doctor)
+manager/repository/DoctorShiftRepository.java  update/delete pass the line as read from the
+                                             file to editLine/deleteLine, not a rebuilt one
+manager/ui/ManagerDashboard.java             doctor picker; per-bill revenue table; a page
+                                             whose data can't load shows a message instead of
+                                             failing; no repositories, services built with
+                                             no-arg constructors
+billing/model/Billing.java                   new last column doctorId (ColumnType.ANY); old
+                                             5-column rows are padded by DataFiles.migrate()
+billing/service/BillingService.java          requireRole on every method; createBill needs the
+                                             logged-in doctor and an existing patient, and
+                                             records the doctorId; deleteBill only for the
+                                             bill's own doctor; new getBillsForPatient
+                                             and getTotalPatientPaid; getTotalRevenue now
+                                             means total billed (it used to be what
+                                             getTotalPatientPaid returns)
+report/ReportService.java                    no-arg constructor; the report definitions above;
+                                             new getAllDepartmentsTotal
+report/HospitalReport.java                   getTotalConsultationFees/getTotalInsuranceDeduction
+                                             replaced by getTotalInsurancePaid/getTotalPatientPaid
+report/DepartmentStatistic.java              comment only
+```
+
+Tests: `BillingServiceFunctionalTest` and `ReportServiceFunctionalTest`
+changed; `manager/service/DoctorShiftServiceFunctionalTest` is new.
 
 ---
 
