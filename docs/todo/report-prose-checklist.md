@@ -67,4 +67,4 @@ Line numbers are for the updated `docs/report/hms-report.md`. Each item says wha
 - **L486.** Says a consultation "records free-text vital signs". **Now:** vital signs are structured, range-checked numbers (BP, temperature, heart rate). There is still no assessment-type or grading feature.
 - **L487.** No module sends notifications automatically. **Still true** (`NotificationService.send()` is never called by the app).
 - **L488.** Files are read fully, with no locking between two running copies. **Still true.** `FileManager` now locks per file only inside one running program.
-- **L492, Conclusion.** Still accurate. If you mention the scale of testing anywhere else, the suite is now 254 tests.
+- **L492, Conclusion.** Still accurate. If you mention the scale of testing anywhere else, the suite is now 256 tests.

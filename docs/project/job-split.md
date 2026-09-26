@@ -140,7 +140,7 @@ How it works now: [../internals/dashboard-routing.md](../internals/dashboard-rou
         not if its username or email is already taken.
       - `NotificationService` refuses blank notifications, needs someone logged
         in to send, and only lets a user read or mark their own inbox.
-      - Test suite now 254 tests, all passing.
+      - Test suite now 256 tests, all passing.
       Files changed in other members' folders are listed under each member below.
 
 ### Admin Module (now owned by Member 1)
