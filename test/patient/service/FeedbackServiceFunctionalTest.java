@@ -131,4 +131,23 @@ class FeedbackServiceFunctionalTest {
         assertEquals(2, feedback.getDoctorsToRate("P001").size());
         assertThrows(SecurityException.class, () -> feedback.getDoctorsToRate("P002"));
     }
+
+    @Test
+    void patientCannotReadOtherPatientsFeedback() {
+        feedback.addFeedback(new Feedback("P001", "U001", 5, "Great"));
+        SessionManager.setCurrentUser(siti);
+
+        assertThrows(SecurityException.class, () -> feedback.getFeedback("P001", "U001"));
+        assertThrows(SecurityException.class, () -> feedback.getDoctorFeedback("U001"));
+        assertThrows(SecurityException.class, () -> feedback.getAllFeedback());
+    }
+
+    @Test
+    void patientCanReadOwnFeedback() {
+        feedback.addFeedback(new Feedback("P001", "U001", 5, "Great"));
+
+        Feedback saved = feedback.getFeedback("P001", "U001");
+
+        assertEquals("Great", saved.getComment());
+    }
 }

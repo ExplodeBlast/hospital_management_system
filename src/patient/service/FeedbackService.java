@@ -104,7 +104,7 @@ public class FeedbackService {
      * @return A list of feedback entries.
      */
     public List<Feedback> getDoctorFeedback(String doctorId) {
-        SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
+        SessionManager.requireRole("DOCTOR", "ADMIN", "MANAGER");
         return feedbackRepository.findByDoctorId(doctorId);
     }
 
@@ -115,7 +115,10 @@ public class FeedbackService {
      * @return The feedback entry, or null if not found.
      */
     public Feedback getFeedback(String patientId, String doctorId) {
-        SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
+        User current = SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
+        if (current.getRole().equals("PATIENT") && !current.getUserID().equals(patientId)) {
+            throw new SecurityException("You can only view your own feedback.");
+        }
         return feedbackRepository.findByPatientAndDoctor(patientId, doctorId);
     }
 
@@ -143,7 +146,7 @@ public class FeedbackService {
      * @return A list of all feedback entries.
      */
     public List<Feedback> getAllFeedback() {
-        SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
+        SessionManager.requireRole("DOCTOR", "ADMIN", "MANAGER");
         return feedbackRepository.getAllFeedback();
     }
 
