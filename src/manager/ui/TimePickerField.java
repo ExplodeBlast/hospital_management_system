@@ -1,14 +1,10 @@
 package manager.ui;
 
-import javax.swing.*;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.*;
 
-/**
- * A dropdown of times in 30-minute steps, formatted "HH:mm".
- * Since only valid times can ever be selected, DoctorShiftService never
- * has to reject a malformed time coming from this field.
- */
+// Lets the user choose a time in 30-minute steps.
 public class TimePickerField extends JComboBox<String> {
 
     public TimePickerField() {
@@ -16,12 +12,12 @@ public class TimePickerField extends JComboBox<String> {
         setEditable(false);
     }
 
-    /** Returns the selected time as "HH:mm". */
+    // Times are stored as HH:mm strings.
     public String getTimeString() {
         return (String) getSelectedItem();
     }
 
-    /** Selects a given "HH:mm" value. Falls back to the first slot if not found. */
+    // Used when putting an existing shift into the form.
     public void setTimeString(String time) {
         setSelectedItem(time);
         if (!time.equals(getSelectedItem())) {

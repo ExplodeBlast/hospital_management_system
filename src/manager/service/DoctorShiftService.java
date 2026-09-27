@@ -4,6 +4,12 @@ import admin.service.DoctorManagerService;
 import audit.service.AuditService;
 import common.constants.FileConstants;
 import common.session.SessionManager;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
 import manager.model.DoctorShift;
 import manager.repository.DoctorShiftRepository;
 import shared.model.User;
@@ -11,17 +17,7 @@ import shared.repository.UserRepository;
 import shared.service.CreateNewID;
 import shared.validation.Validator;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
-import java.util.List;
-
-/**
- * Business logic for doctor shifts: validation, ID generation, overlap checking.
- * GUI classes must call this layer, never DoctorShiftRepository directly.
- */
+// The rules for creating, editing, and deleting doctor shifts are kept here.
 public class DoctorShiftService {
 
     private final DoctorShiftRepository repository;
@@ -148,7 +144,7 @@ public class DoctorShiftService {
         return deleted;
     }
 
-    // ---------- Business rules ----------
+    // Checks the values before a shift is saved.
 
     private void validateShiftInput(String doctorID, String day, String startTime, String endTime) {
         if (doctorID == null || doctorID.trim().isEmpty()) {
@@ -164,7 +160,7 @@ public class DoctorShiftService {
         }
         LocalDate date;
         try {
-            date = LocalDate.parse(day); // expects yyyy-MM-dd, matches the dashboard's date spinner
+            date = LocalDate.parse(day); // the date picker uses yyyy-MM-dd
         } catch (DateTimeParseException e) {
             throw new IllegalArgumentException("Date must be in yyyy-MM-dd format.");
         }
@@ -202,7 +198,7 @@ public class DoctorShiftService {
 
         for (DoctorShift shift : repository.findByDoctorID(doctorID)) {
             if (excludeShiftID != null && shift.getShiftId().equals(excludeShiftID)) {
-                continue; // skip the record being edited
+                continue; // do not compare the shift with itself
             }
             if (!shift.getDay().equals(day)) {
                 continue;

@@ -1,17 +1,14 @@
 package manager.ui;
 
-import javax.swing.*;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
+import javax.swing.*;
 
-/**
- * A JTextField that pops up a click-to-pick calendar instead of free text entry.
- * Always stores/returns dates as "yyyy-MM-dd", matching DoctorShiftService.
- */
+// A text field with a small calendar popup for choosing dates.
 public class DatePickerField extends JTextField {
 
     private static final SimpleDateFormat DISPLAY_FORMAT = new SimpleDateFormat("yyyy-MM-dd");
@@ -37,18 +34,17 @@ public class DatePickerField extends JTextField {
         });
     }
 
-    /** Returns the picked date as "yyyy-MM-dd". */
+    // The service expects dates in this format.
     public String getDateString() {
         return getText();
     }
 
-    /** Sets the field to a given date. */
     public void setDate(Date date) {
         calendar.setTime(date);
         setText(DISPLAY_FORMAT.format(date));
     }
 
-    /** Sets the field from a stored "yyyy-MM-dd" string. Falls back to today if unparsable. */
+    // Used when loading a date from a saved shift.
     public void setDateFromString(String dateStr) {
         try {
             setDate(DISPLAY_FORMAT.parse(dateStr));
@@ -57,7 +53,7 @@ public class DatePickerField extends JTextField {
         }
     }
 
-    // ---------- Popup calendar ----------
+    // Build the calendar that appears when the field is clicked.
 
     private void buildPopup() {
         monthLabel.setFont(monthLabel.getFont().deriveFont(Font.BOLD));
@@ -100,11 +96,11 @@ public class DatePickerField extends JTextField {
 
         Calendar firstOfMonth = (Calendar) calendar.clone();
         firstOfMonth.set(Calendar.DAY_OF_MONTH, 1);
-        int startWeekday = firstOfMonth.get(Calendar.DAY_OF_WEEK); // 1 = Sunday
+        int startWeekday = firstOfMonth.get(Calendar.DAY_OF_WEEK); // Calendar starts with Sunday
         int daysInMonth = firstOfMonth.getActualMaximum(Calendar.DAY_OF_MONTH);
 
         for (int i = 1; i < startWeekday; i++) {
-            daysGrid.add(new JLabel("")); // blank cells before day 1
+            daysGrid.add(new JLabel("")); // space before the first day
         }
 
         for (int day = 1; day <= daysInMonth; day++) {
