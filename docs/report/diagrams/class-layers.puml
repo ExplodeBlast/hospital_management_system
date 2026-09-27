@@ -79,6 +79,7 @@ package "admin.service" {
   class ConsultationRateService
   class WardService
   class InsuranceService
+  class MedicineService
 }
 
 package "manager.ui" {
@@ -109,6 +110,8 @@ package "appointment" {
     + cancelAppointment(id) : boolean
     + hasConflict(doctorId, date, time) : boolean
     + getDoctorShifts(doctorId, date) : List<DoctorShift>
+    + getAvailableDates(doctorId) : List<String>
+    + getAvailableTimes(doctorId, date) : List<String>
     - checkSlot(appointmentId, patientId, doctorId, date, time)
   }
   class AppointmentRepository {
@@ -123,7 +126,7 @@ package "appointment" {
 
 package "billing" {
   class BillingService {
-    + createBill(patientId, doctorId, insuranceId) : Billing
+    + createBill(appointmentId, recordId, insuranceId) : Billing
     + deleteBill(billId)
     + getBillsForPatient(patientId) : List<Billing>
     + getAllBillings() : List<Billing>

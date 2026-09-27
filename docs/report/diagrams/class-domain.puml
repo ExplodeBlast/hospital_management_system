@@ -18,6 +18,7 @@ abstract class User {
   - phone : String
   - email : String
   - role : String
+  - mustChangePassword : boolean
   + getUserID() : String
   + setPhone(phone : String)
   + toLine() : String
@@ -72,6 +73,7 @@ class Prescription {
   - dosage : String
   - duration : String
   - notes : String
+  - medicineId : String
 }
 class Billing {
   - billId : String
@@ -80,6 +82,8 @@ class Billing {
   - insuranceDeduction : double
   - finalAmount : double
   - doctorId : String
+  - medicineCost : double
+  - appointmentId : String
 }
 class Feedback {
   - patientId : String
@@ -118,6 +122,12 @@ class Insurance {
   - insuranceId : String
   - name : String
   - coverage : double
+  - medicineIds : List<String>
+}
+class Medicine {
+  - medicineId : String
+  - name : String
+  - price : double
 }
 class ConsultationRate {
   - doctorId : String
@@ -151,6 +161,9 @@ MedicalRecord "1" -- "0..*" Prescription : includes >
 Patient "1" -- "0..*" Billing : pays >
 Doctor "1" -- "0..*" Billing : bills >
 Billing ..> Insurance : deducts by
+Appointment "1" -- "0..1" Billing : billed as >
+Prescription "0..*" -- "1" Medicine : prescribes >
+Insurance "0..*" o-- "0..*" Medicine : covers >
 Billing ..> ConsultationRate : fee from
 Patient "1" -- "0..*" Feedback : gives >
 Feedback "0..*" -- "1" Doctor : rates >

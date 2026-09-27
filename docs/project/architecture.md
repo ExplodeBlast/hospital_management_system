@@ -104,7 +104,8 @@ HospitalManagementSystem/
 │   ├── report/
 │   └── audit/
 │
-├── data/                     <- created at start-up, not tracked in git
+├── data/                     <- created at start-up, not tracked in git (except data/seed/)
+│   ├── seed/                 <- demo data for docs/manual-test-guide.md
 │   ├── users.txt
 │   ├── appointments.txt
 │   ├── medical_records.txt
@@ -116,7 +117,8 @@ HospitalManagementSystem/
 │   ├── billing.txt
 │   ├── doctor_shifts.txt
 │   ├── consultation_rates.txt
-│   ├── insurance.txt
+│   ├── insurance.txt         <- plans, with the medicines each one covers
+│   ├── medicines.txt         <- medicine list and prices doctors prescribe from
 │   ├── doctor_managers.txt   <- which manager each doctor is assigned to
 │   ├── notifications.txt
 │   ├── activity_log.txt

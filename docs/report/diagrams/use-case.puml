@@ -29,6 +29,8 @@ rectangle "Hospital Management System" {
     usecase "Manage rooms,\nlabs, X-ray rooms" as UC_Fac
     usecase "Set consultation\nrates" as UC_Rate
     usecase "Manage insurance\nnetworks" as UC_Ins
+    usecase "Manage medicine\nlist and prices" as UC_Med
+    usecase "Reset a user's\npassword" as UC_Reset
     UC_Users -[hidden]down-> UC_Dept
     UC_Dept -[hidden]down-> UC_Assign
     UC_Assign -[hidden]down-> UC_AssignMgr
@@ -36,6 +38,8 @@ rectangle "Hospital Management System" {
     UC_Ward -[hidden]down-> UC_Fac
     UC_Fac -[hidden]down-> UC_Rate
     UC_Rate -[hidden]down-> UC_Ins
+    UC_Ins -[hidden]down-> UC_Med
+    UC_Med -[hidden]down-> UC_Reset
   }
   package "Management" {
     usecase "Manage shift roster\nof own doctors" as UC_Shift
@@ -48,8 +52,11 @@ rectangle "Hospital Management System" {
     usecase "Log in /\nLog out" as UC_Login
     usecase "Edit own\nprofile" as UC_Profile
     usecase "View\nnotifications" as UC_Notif
+    usecase "Ask for a\npassword reset" as UC_Forgot
     UC_Login -[hidden]down-> UC_Profile
     UC_Profile -[hidden]down-> UC_Notif
+    UC_Notif -[hidden]down-> UC_Forgot
+    UC_Forgot .up.> UC_Login : <<extend>>
   }
   package "Consultation" {
     usecase "View own\nappointments" as UC_DocAppt
@@ -97,6 +104,8 @@ Admin --> UC_Ward
 Admin --> UC_Fac
 Admin --> UC_Rate
 Admin --> UC_Ins
+Admin --> UC_Med
+Admin --> UC_Reset
 
 Manager --> UC_Dept
 Manager --> UC_Shift

@@ -26,6 +26,7 @@ import admin.service.DepartmentService;
 import admin.service.DoctorManagerService;
 import admin.service.FacilityService;
 import admin.service.InsuranceService;
+import admin.service.MedicineService;
 import admin.service.UserService;
 import admin.service.WardService;
 import admin.ui.AdminDashboard;
@@ -48,7 +49,6 @@ import manager.service.DoctorShiftService;
 import manager.ui.ManagerDashboard;
 import medicalrecord.model.MedicalRecord;
 import medicalrecord.service.MedicalRecordService;
-import notification.model.Notification;
 import notification.service.NotificationService;
 import notification.ui.NotificationFrame;
 import patient.model.Feedback;
@@ -69,7 +69,7 @@ public class Shots {
 
     static final String[] CROPPED = {
         "admin-user-management.png", "admin-department-management.png", "admin-ward-management.png",
-        "admin-insurance-management.png", "admin-consultation-management.png", "admin-assign-doctors.png",
+        "admin-insurance-management.png", "admin-medicine-management.png", "admin-consultation-management.png", "admin-assign-doctors.png",
         "admin-doctor-managers.png", "admin-consultation-rooms.png", "admin-labs.png", "admin-x-ray-rooms.png",
         "manager-departments.png"
     };
@@ -105,7 +105,7 @@ public class Shots {
         SessionManager.setCurrentUser(admin);
         AdminDashboard adminDash = dashboard(() -> new AdminDashboard(admin));
         pages(adminDash, "admin", "Dashboard", "User Management", "Department Management", "Ward Management",
-                "Insurance Management", "Consultation Management", "Assign Doctors", "Doctor Managers",
+                "Insurance Management", "Medicine Management", "Consultation Management", "Assign Doctors", "Doctor Managers",
                 "Consultation Rooms", "Labs", "X-Ray Rooms");
 
         SessionManager.setCurrentUser(patient);
@@ -150,8 +150,8 @@ public class Shots {
         setText(consultation, "imagingRequest", "Echocardiogram");
         onEdt(() -> {
             DefaultTableModel meds = (DefaultTableModel) field(consultation, "medicines");
-            meds.addRow(new Object[]{"Amlodipine", "10mg once daily", "30 days", "Take in the morning"});
-            meds.addRow(new Object[]{"Hydrochlorothiazide", "12.5mg once daily", "30 days", ""});
+            meds.addRow(new Object[]{"M004", "Amlodipine 5mg", "10mg once daily", "30 days", "Take in the morning"});
+            meds.addRow(new Object[]{"M005", "Hydrochlorothiazide 12.5mg", "12.5mg once daily", "30 days", ""});
             ((JComboBox<?>) field(consultation, "insurance")).setSelectedIndex(1);
             return null;
         });
@@ -167,8 +167,8 @@ public class Shots {
             for (int i = 0; i < doctors.getItemCount(); i++) {
                 if (doctors.getItemAt(i).toString().startsWith("U003")) doctors.setSelectedIndex(i);
             }
-            ((JTextField) field(book, "dateField")).setText(TODAY.plusDays(1).toString());
-            ((JTextField) field(book, "timeField")).setText("10:30");
+            ((JComboBox<?>) field(book, "dateCombo")).setSelectedItem(TODAY.plusDays(1).toString());
+            ((JComboBox<?>) field(book, "timeCombo")).setSelectedItem("10:30");
             return null;
         });
         pages(patDash, "patient", "Home", "View Doctors", "Book Appointment", "My Appointments", "Rate Doctor",
@@ -220,9 +220,16 @@ public class Shots {
         facilities.addFacility(FacilityType.LAB, "Pathology Lab", "IN_USE");
         facilities.addFacility(FacilityType.XRAY_ROOM, "X-Ray Room 1", "MAINTENANCE");
 
+        MedicineService medicines = new MedicineService();
+        medicines.addMedicine("Paracetamol 500mg", "5.50");
+        medicines.addMedicine("Vitamin C 1000mg", "12.00");
+        medicines.addMedicine("Aspirin 100mg", "8.90");
+        medicines.addMedicine("Amlodipine 5mg", "24.00");
+        medicines.addMedicine("Hydrochlorothiazide 12.5mg", "15.60");
+
         InsuranceService insurance = new InsuranceService();
-        insurance.addPlan("AIA Medical Card", "100");
-        insurance.addPlan("Prudential Health", "50");
+        insurance.addPlan("AIA Medical Card", "100", List.of("M001", "M003", "M004"));
+        insurance.addPlan("Prudential Health", "50", List.of("M001"));
 
         DoctorManagerService doctorManagers = new DoctorManagerService();
         doctorManagers.assignManager("U003", "U002");
@@ -245,14 +252,14 @@ public class Shots {
 
         consult("U004", "APT001", "128", "84", "38.2", "88", "Seasonal influenza",
                 "Rest and fluids advised. Review if fever persists.", "Full blood count", "", "", "I002",
-                new String[]{"Paracetamol", "500mg twice daily", "5 days", "Take after meals"},
-                new String[]{"Vitamin C", "1000mg once daily", "7 days", ""});
+                new String[]{"M001", "500mg twice daily", "5 days", "Take after meals"},
+                new String[]{"M002", "1000mg once daily", "7 days", ""});
         consult("U003", "APT002", "126", "82", "36.9", "74", "Chest pain on exertion",
                 "ECG normal at rest. Stress test arranged.", "Lipid profile", "Chest PA view", "", null,
-                new String[]{"Aspirin", "100mg once daily", "30 days", "Take with food"});
+                new String[]{"M003", "100mg once daily", "30 days", "Take with food"});
         consult("U003", "APT003", "148", "94", "36.6", "80", "Mild hypertension",
                 "Advised low-salt diet and regular exercise. Review in 4 weeks.", "", "", "Echocardiogram", "I001",
-                new String[]{"Amlodipine", "5mg once daily", "30 days", "Take in the morning"});
+                new String[]{"M004", "5mg once daily", "30 days", "Take in the morning"});
 
         AppointmentService appointments = new AppointmentService();
         SessionManager.setCurrentUser(user("U005"));
@@ -267,12 +274,16 @@ public class Shots {
         appointments.bookAppointment("U006", "U003", day(1), "09:00");
         feedback.addFeedback(new Feedback("U006", "U003", 4, "Thorough check-up and friendly staff"));
 
+        SessionManager.setCurrentUser(user("U005"));
         NotificationService notifications = new NotificationService();
-        Notification first = notifications.send("U005", "APPOINTMENT",
-                "Your appointment APT005 with Dr. Kumar Raj is now on " + day(2) + " at 11:00.");
-        notifications.send("U005", "BILLING", "Bill B003 of RM 20.00 has been issued for your consultation.");
-        notifications.markAsRead(first);
+        notifications.markAsRead(notifications.getInbox("U005").get(0));
         SessionManager.logout();
+
+        // staff made by an admin must change their first password; the demo logs straight in
+        for (User u : USERS.findAll()) {
+            u.setMustChangePassword(false);
+            USERS.updateUser(u);
+        }
     }
 
     static void consult(String doctorId, String appointmentId, String sys, String dia, String temp, String hr,
@@ -290,7 +301,7 @@ public class Shots {
             ids.add(prescriptions.createPrescription(doctorId, record.getRecordId(), m[0], m[1], m[2], m[3]).getPrescriptionId());
         }
         records.linkPrescriptions(doctorId, record, ids);
-        new BillingService().createBill(apt.getPatientId(), doctorId, insuranceId);
+        new BillingService().createBill(appointmentId, record.getRecordId(), insuranceId);
         new DoctorAppointmentService().completeConsultation(doctorId, apt);
     }
 

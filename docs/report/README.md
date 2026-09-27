@@ -31,6 +31,6 @@ javac -cp /tmp/shots/app -d ../classes "$REPO/docs/report/tools/Shots.java"
 java  -cp /tmp/shots/app:../classes Shots "$REPO/docs/report/images"
 ```
 
-Dates are relative to the day it runs. Shots also crops the eleven management screens
+Dates are relative to the day it runs. Shots also crops the twelve management screens
 (`admin-*.png` except the dashboard, and `manager-departments.png`) to 260 px high (292 px for
 User Management, which has more rows) so the report does not show an empty table on each page.
