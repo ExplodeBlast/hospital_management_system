@@ -13,8 +13,11 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import javax.imageio.ImageIO;
+import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JDialog;
 import javax.swing.JFrame;
+import javax.swing.JPasswordField;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
@@ -100,13 +103,35 @@ public class Shots {
         showModal(register);
         fill(register, "nurulain", PW, "Nurul Ain", "0167654321", "nurul.ain@mail.com");
         snap(register, "register.png");
-        onEdt(() -> { register.dispose(); login.dispose(); return null; });
+        onEdt(() -> { register.dispose(); return null; });
+
+        Method askForNewPassword = LoginFrame.class.getDeclaredMethod("askForNewPassword", User.class);
+        askForNewPassword.setAccessible(true);
+        SwingUtilities.invokeLater(() -> { try { askForNewPassword.invoke(login, patient); } catch (Exception e) { } });
+        JDialog newPassword = waitForDialog("Set a New Password");
+        List<JPasswordField> passwords = new ArrayList<>();
+        collect(newPassword, JPasswordField.class, passwords);
+        onEdt(() -> { for (JPasswordField f : passwords) f.setText("NewPassword456"); return null; });
+        snap(newPassword, "set-new-password.png");
+        onEdt(() -> { newPassword.dispose(); login.dispose(); return null; });
 
         SessionManager.setCurrentUser(admin);
         AdminDashboard adminDash = dashboard(() -> new AdminDashboard(admin));
         pages(adminDash, "admin", "Dashboard", "User Management", "Department Management", "Ward Management",
                 "Insurance Management", "Medicine Management", "Consultation Management", "Assign Doctors", "Doctor Managers",
                 "Consultation Rooms", "Labs", "X-Ray Rooms");
+
+        Object userManagement = findPage(adminDash, "UserManagement");
+        Method resetPassword = userManagement.getClass().getDeclaredMethod("resetPassword", String.class);
+        resetPassword.setAccessible(true);
+        SwingUtilities.invokeLater(() -> { try { resetPassword.invoke(userManagement, "U006"); } catch (Exception e) { } });
+        JDialog confirm = waitForDialog("Reset Password");
+        List<JButton> buttons = new ArrayList<>();
+        collect(confirm, JButton.class, buttons);
+        for (JButton b : buttons) if (b.getText().equals("Yes")) SwingUtilities.invokeLater(b::doClick);
+        JDialog reset = waitForDialog("Password Reset");
+        snap(reset, "admin-reset-password.png");
+        onEdt(() -> { reset.dispose(); return null; });
 
         SessionManager.setCurrentUser(patient);
         NotificationFrame notif = onEdt(() -> new NotificationFrame(adminDash, "U005"));
@@ -393,6 +418,16 @@ public class Shots {
         SwingUtilities.invokeAndWait(() -> root.printAll(img.getGraphics()));
         ImageIO.write(img, "png", new File(out, name));
         System.out.println("captured " + name);
+    }
+
+    static JDialog waitForDialog(String title) throws Exception {
+        for (int i = 0; i < 50; i++) {
+            for (Window w : Window.getWindows()) {
+                if (w instanceof JDialog && w.isShowing() && title.equals(((JDialog) w).getTitle())) return (JDialog) w;
+            }
+            Thread.sleep(200);
+        }
+        throw new IllegalStateException("no dialog titled " + title);
     }
 
     static void setText(Object panel, String fieldName, String value) throws Exception {
