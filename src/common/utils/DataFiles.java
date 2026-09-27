@@ -64,15 +64,18 @@ public class DataFiles {
     }
 
     /**
-     * Creates any data file that is missing, so the app can start on a fresh copy.
+     * Creates the data folder and any data file that is missing, so the app can
+     * start on a fresh copy.
      * @return true if every file now exists; false if one could not be created.
      */
     public static boolean ensureExist() {
         for (int i = 0; i < FileConstants.ALL_DATA_FILES.length; i ++){
 
-            if (!Files.exists(Path.of(FileConstants.ALL_DATA_FILES[i]))){
+            Path file = Path.of(FileConstants.ALL_DATA_FILES[i]);
+            if (!Files.exists(file)){
                 try {
-                    Files.createFile(Path.of(FileConstants.ALL_DATA_FILES[i]));
+                    Files.createDirectories(file.getParent());
+                    Files.createFile(file);
                 } catch (IOException e){
                     return false;
                 }
