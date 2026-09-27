@@ -179,7 +179,7 @@ public class AuthenticationService {
         }
         new NotificationService().sendToAdmins("ACCOUNT",
                 user.getFullName() + " (" + user.getUserID() + ") asked for a password reset.");
-        new AuditService().logActivity(user, "Asked for a password reset.");
+        new AuditService().logActivity(user, "Password reset requested from the login screen.");
     }
 
     /**

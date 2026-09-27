@@ -205,6 +205,10 @@ class BillingServiceFunctionalTest {
         assertThrows(IllegalArgumentException.class, () -> billing.createBill("APT001", "MR002", null),
                 "MR002 is another patient's record");
         assertThrows(IllegalArgumentException.class, () -> billing.createBill("APT001", null, null));
+        records.save(new MedicalRecord("MR005", "P001", "U001", "2026-08-01",
+                "BP 120/80, Temp 36.8C, HR 72", "Cough", "Rest", "", "", ""));
+        assertThrows(IllegalArgumentException.class, () -> billing.createBill("APT001", "MR005", null),
+                "MR005 was written before the appointment, so it belongs to an earlier visit");
         assertThrows(IllegalArgumentException.class, () -> billing.createBill("APT004", "MR004", null),
                 "A manager is not a patient");
 

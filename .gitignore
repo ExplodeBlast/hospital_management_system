@@ -24,3 +24,6 @@ docs/superpowers/
 # folder (needed as the parent dir for file creation), not the generated data
 data/*
 !data/.gitkeep
+
+# Demo data for the manual test guide, copied into data/ to reset it
+!data/seed/

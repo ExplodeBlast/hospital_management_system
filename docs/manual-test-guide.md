@@ -22,7 +22,7 @@ In VS Code you can also open `src/app/Main.java` and click **Run**.
 - The data as it was before seeding is kept in `data/backup-2026-09-27/`.
 - The data as it was just before the medicine list was added is kept in `data/backup-2026-09-27-before-medicines/`.
 - The shifts and upcoming appointments are dated for the week of 2026-09-28. Booking only offers future shifts, so if you test much later than that, the date lists will be empty. Reseed or add new shifts as the manager first.
-- `data/` is gitignored, so the seed and backup folders only exist on this machine.
+- `data/seed/` is tracked in git, so everyone gets the same demo data. The backup folders are gitignored and only exist on the machine that made them.
 
 ## Accounts
 

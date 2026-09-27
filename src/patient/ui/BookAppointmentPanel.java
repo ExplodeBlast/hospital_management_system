@@ -35,6 +35,7 @@ public class BookAppointmentPanel extends JPanel {
     private JComboBox<String> doctorCombo;
     private JComboBox<String> dateCombo;
     private JComboBox<String> timeCombo;
+    private boolean loadingDates;
 
     public BookAppointmentPanel(PatientDashboard dashboard, Patient patient) {
         this.dashboard = dashboard;
@@ -51,7 +52,9 @@ public class BookAppointmentPanel extends JPanel {
         loadDoctors();
 
         doctorCombo.addActionListener(e -> loadDates());
-        dateCombo.addActionListener(e -> loadTimes());
+        dateCombo.addActionListener(e -> {
+            if (!loadingDates) loadTimes();
+        });
 
         JButton bookButton = new JButton("Book Appointment");
         bookButton.addActionListener(e -> bookAppointment());
@@ -100,6 +103,8 @@ public class BookAppointmentPanel extends JPanel {
     private void loadDates() {
         String doctorId = selectedDoctorId();
         List<String> dates = doctorId == null ? new ArrayList<>() : appointmentService.getAvailableDates(doctorId);
+        // filling the combo fires its listener once per item, so load the times once at the end
+        loadingDates = true;
         dateCombo.removeAllItems();
         for (String date : dates) {
             dateCombo.addItem(date);
@@ -108,6 +113,7 @@ public class BookAppointmentPanel extends JPanel {
             dateCombo.addItem("No available dates");
         }
         dateCombo.setEnabled(!dates.isEmpty());
+        loadingDates = false;
         loadTimes();
     }
 

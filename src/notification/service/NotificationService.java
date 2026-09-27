@@ -41,7 +41,9 @@ public class NotificationService {
      */
     public void sendToAdmins(String type, String message) {
         for (User admin : userRepository.findByRole("ADMIN")) {
-            save(admin.getUserID(), type, message);
+            if (!hasUnread(admin.getUserID(), message)) {
+                save(admin.getUserID(), type, message);
+            }
         }
     }
 
@@ -85,6 +87,16 @@ public class NotificationService {
         if (!user.getUserID().equals(userId)) {
             throw new SecurityException("You can only read your own notifications.");
         }
+    }
+
+    // stops the login screen's Forgot Password from filling an admin's inbox with the same request
+    private boolean hasUnread(String userId, String message) {
+        for (Notification notification : notificationRepository.findByRecipient(userId)) {
+            if (!notification.isRead() && notification.getMessage().equals(message)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private Notification save(String recipientUserId, String type, String message) {

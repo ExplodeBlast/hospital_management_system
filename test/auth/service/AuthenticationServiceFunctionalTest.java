@@ -353,8 +353,15 @@ class AuthenticationServiceFunctionalTest {
 
         SessionManager.setCurrentUser(admin);
         List<Notification> inbox = new NotificationService().getInbox("U001");
-        assertEquals(before + 2, inbox.size(), "An unknown name must not notify anyone");
+        assertEquals(before + 1, inbox.size(), "A repeated request or an unknown name must not add another notification");
         assertEquals("ACCOUNT", inbox.get(before).getType());
         assertEquals("Jane Doe (" + jane.getUserID() + ") asked for a password reset.", inbox.get(before).getMessage());
+
+        new NotificationService().markAsRead(inbox.get(before));
+        SessionManager.logout();
+        authService.requestPasswordReset("JDOE");
+        SessionManager.setCurrentUser(admin);
+        assertEquals(before + 2, new NotificationService().getInbox("U001").size(),
+                "Once the admin has read the request, asking again notifies them again");
     }
 }

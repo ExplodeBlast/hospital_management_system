@@ -76,9 +76,6 @@ public class UserService {
         if (user == null) {
             throw new IllegalArgumentException("That user no longer exists.");
         }
-        if (userId.equals(admin.getUserID())) {
-            user = admin;
-        }
         authService.checkUserDetails(userId, username, fullName, gender, phone, email);
 
         if (username.trim().equals(user.getUsername()) && fullName.trim().equals(user.getFullName())
@@ -94,6 +91,14 @@ public class UserService {
         user.setEmail(email.trim());
         boolean saved = userRepository.updateUser(user);
         if (saved) {
+            if (userId.equals(admin.getUserID())) {
+                // the dashboard header holds the session user, so copy the saved details onto it
+                admin.setUsername(user.getUsername());
+                admin.setFullName(user.getFullName());
+                admin.setGender(user.getGender());
+                admin.setPhone(user.getPhone());
+                admin.setEmail(user.getEmail());
+            }
             new AuditService().logActivity(admin, "Updated user " + userId + ".");
         }
         return saved;

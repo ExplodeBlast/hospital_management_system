@@ -88,8 +88,10 @@ public class BillingService {
             throw new IllegalArgumentException("Patient " + patientId + " does not exist.");
         }
         MedicalRecord record = recordId == null ? null : recordRepository.findById(recordId);
-        if (record == null || !record.getPatientId().equals(patientId) || !record.getDoctorId().equals(doctor.getUserID())) {
-            throw new IllegalArgumentException("Medical record " + recordId + " is not from appointment " + appointmentId + ".");
+        if (record == null || !record.getPatientId().equals(patientId) || !record.getDoctorId().equals(doctor.getUserID())
+                || record.getVisitDate().compareTo(appointment.getDate()) < 0) {
+            throw new IllegalArgumentException("Medical record " + recordId + " was not written for appointment "
+                    + appointmentId + ".");
         }
         ConsultationRate rate = rateRepository.findByDoctorId(doctor.getUserID());
         if (rate == null) {
