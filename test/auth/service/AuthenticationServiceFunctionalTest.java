@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,7 +20,10 @@ import admin.model.AdminStaff;
 import common.constants.FileConstants;
 import common.session.SessionManager;
 import doctor.model.Doctor;
+import notification.model.Notification;
+import notification.service.NotificationService;
 import patient.model.Patient;
+import shared.repository.UserRepository;
 
 /**
  * Functional tests: drive the real, unmodified AuthenticationService exactly
@@ -33,6 +37,7 @@ class AuthenticationServiceFunctionalTest {
     @BeforeEach
     void resetUsersFile() throws IOException {
         Files.deleteIfExists(USERS_FILE);
+        Files.deleteIfExists(Path.of(FileConstants.NOTIFICATIONS_FILE));
         SessionManager.logout(); // registering from the login screen happens with nobody logged in
     }
 
@@ -52,6 +57,33 @@ class AuthenticationServiceFunctionalTest {
         assertNotNull(loggedIn, "The just-registered user should be able to log in with the same password");
         assertEquals("jdoe", loggedIn.getUsername());
         assertEquals("PATIENT", loggedIn.getRole());
+    }
+
+    @Test
+    void everyAdminIsToldWhenAPatientRegistersThemselves() {
+        UserRepository users = new UserRepository();
+        AdminStaff admin = new AdminStaff("U001", "admin", "x", "Admin", "M", "0123456789", "admin@example.com", "ADMIN");
+        AdminStaff admin2 = new AdminStaff("U002", "admin2", "x", "Admin Two", "F", "0123456789", "admin2@example.com", "ADMIN");
+        Doctor doctor = new Doctor("U003", "drtan", "x", "Dr Tan", "M", "0123456789", "tan@example.com", "DOCTOR");
+        users.addUser(admin);
+        users.addUser(admin2);
+        users.addUser(doctor);
+
+        User registered = new AuthenticationService().register(new Patient(null, "jdoe", "Password123",
+                "Jane Doe", "F", "0123456789", "jane.doe@example.com", "PATIENT"));
+
+        for (User user : List.of(admin, admin2)) {
+            SessionManager.setCurrentUser(user);
+            List<Notification> inbox = new NotificationService().getInbox(user.getUserID());
+            assertEquals(1, inbox.size());
+            assertEquals("ACCOUNT", inbox.get(0).getType());
+            assertEquals("Jane Doe registered as a new patient (" + registered.getUserID() + ").", inbox.get(0).getMessage());
+        }
+        SessionManager.setCurrentUser(doctor);
+        assertTrue(new NotificationService().getInbox("U003").isEmpty());
+        SessionManager.setCurrentUser(registered);
+        assertTrue(new NotificationService().getInbox(registered.getUserID()).isEmpty());
+        SessionManager.logout();
     }
 
     @Test
@@ -214,5 +246,115 @@ class AuthenticationServiceFunctionalTest {
         assertThrows(IllegalArgumentException.class, () -> authService.changePassword(registered, "Password123", "abc"));
         assertNotNull(authService.login(registered.getUserID(), "Password123".toCharArray()),
                 "A refused change must leave the old password working");
+    }
+
+    @Test
+    void aPasswordThatBreaksTheRuleMustBeChangedAtLoginButIsNotFlaggedInTheFile() {
+        UserRepository users = new UserRepository();
+        users.addUser(new AdminStaff("U001", "admin", EncryptionService.hash("admin"), "Admin", "M", "0000000000",
+                "admin@gmail.com", "ADMIN"));
+        AuthenticationService authService = new AuthenticationService();
+        User jane = registerJane(authService);
+
+        assertTrue(authService.login("admin", "admin".toCharArray()).isMustChangePassword());
+        assertFalse(users.findById("U001").isMustChangePassword());
+        assertFalse(authService.login(jane.getUserID(), "Password123".toCharArray()).isMustChangePassword());
+    }
+
+    @Test
+    void aFlaggedUserMustChangeTheirPasswordAtLogin() {
+        AuthenticationService authService = new AuthenticationService();
+        User jane = registerJane(authService);
+        jane.setMustChangePassword(true);
+        new UserRepository().updateUser(jane);
+
+        assertTrue(authService.login("jdoe", "Password123".toCharArray()).isMustChangePassword());
+    }
+
+    @Test
+    void settingANewPasswordClearsTheFlagAndReplacesTheOldPassword() {
+        AuthenticationService authService = new AuthenticationService();
+        User jane = registerJane(authService);
+        jane.setMustChangePassword(true);
+        new UserRepository().updateUser(jane);
+        User loggedIn = authService.login("jdoe", "Password123".toCharArray());
+        SessionManager.setCurrentUser(loggedIn);
+
+        assertTrue(authService.setNewPassword(loggedIn, "Brandnew456"));
+
+        assertFalse(loggedIn.isMustChangePassword());
+        assertFalse(new UserRepository().findById(jane.getUserID()).isMustChangePassword());
+        assertNull(authService.login("jdoe", "Password123".toCharArray()));
+        assertFalse(authService.login("jdoe", "Brandnew456".toCharArray()).isMustChangePassword());
+    }
+
+    @Test
+    void setNewPasswordRejectsABadPasswordAndAnyoneButThatFlaggedUser() {
+        AuthenticationService authService = new AuthenticationService();
+        User jane = registerJane(authService);
+        User other = authService.register(new Patient(null, "other", "Password123",
+                "Other", "F", "0123456789", "other@example.com", "PATIENT"));
+        jane.setMustChangePassword(true);
+        new UserRepository().updateUser(jane);
+
+        assertThrows(SecurityException.class, () -> authService.setNewPassword(jane, "Brandnew456"));
+        SessionManager.setCurrentUser(other);
+        assertThrows(SecurityException.class, () -> authService.setNewPassword(jane, "Brandnew456"));
+        assertThrows(SecurityException.class, () -> authService.setNewPassword(other, "Brandnew456"),
+                "Without the flag the current password is needed, through Change Password");
+        SessionManager.setCurrentUser(jane);
+        assertThrows(IllegalArgumentException.class, () -> authService.setNewPassword(jane, "abc"));
+        assertThrows(IllegalArgumentException.class, () -> authService.setNewPassword(jane, "Password123"));
+
+        assertTrue(new UserRepository().findById(jane.getUserID()).isMustChangePassword());
+        assertNotNull(authService.login("jdoe", "Password123".toCharArray()));
+    }
+
+    @Test
+    void changingThePasswordFromTheProfileAlsoClearsTheFlag() {
+        AuthenticationService authService = new AuthenticationService();
+        User jane = registerJane(authService);
+        jane.setMustChangePassword(true);
+        new UserRepository().updateUser(jane);
+        SessionManager.setCurrentUser(jane);
+
+        assertTrue(authService.changePassword(jane, "Password123", "Brandnew456"));
+
+        assertFalse(new UserRepository().findById(jane.getUserID()).isMustChangePassword());
+    }
+
+    @Test
+    void onlyAnAccountCreatedBySomeoneElseMustChangeItsFirstPassword() {
+        AuthenticationService authService = new AuthenticationService();
+        User jane = registerJane(authService);
+        SessionManager.setCurrentUser(new AdminStaff("U900", "boss", "x", "Boss", "M", "0123456789", "boss@example.com", "ADMIN"));
+        User doctor = authService.register(new Doctor(null, "drwho", "Password123",
+                "Dr Who", "M", "0123456789", "who@example.com", "DOCTOR"));
+
+        UserRepository users = new UserRepository();
+        assertFalse(users.findById(jane.getUserID()).isMustChangePassword());
+        assertTrue(users.findById(doctor.getUserID()).isMustChangePassword());
+    }
+
+    @Test
+    void aPasswordResetRequestReachesEveryAdminWithoutALogin() {
+        AdminStaff admin = new AdminStaff("U001", "admin", "x", "Admin", "M", "0123456789", "admin@example.com", "ADMIN");
+        new UserRepository().addUser(admin);
+        AuthenticationService authService = new AuthenticationService();
+        User jane = registerJane(authService);
+        SessionManager.setCurrentUser(admin);
+        int before = new NotificationService().getInbox("U001").size();
+        SessionManager.logout();
+
+        authService.requestPasswordReset("JDOE");
+        authService.requestPasswordReset(jane.getUserID());
+        authService.requestPasswordReset("nobody");
+        assertThrows(IllegalArgumentException.class, () -> authService.requestPasswordReset("  "));
+
+        SessionManager.setCurrentUser(admin);
+        List<Notification> inbox = new NotificationService().getInbox("U001");
+        assertEquals(before + 2, inbox.size(), "An unknown name must not notify anyone");
+        assertEquals("ACCOUNT", inbox.get(before).getType());
+        assertEquals("Jane Doe (" + jane.getUserID() + ") asked for a password reset.", inbox.get(before).getMessage());
     }
 }

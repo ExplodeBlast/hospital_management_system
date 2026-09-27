@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,9 @@ import org.junit.jupiter.api.Test;
 import admin.model.AdminStaff;
 import admin.model.Facility;
 import admin.model.FacilityType;
+import admin.model.Insurance;
+import admin.model.Medicine;
+import admin.repository.MedicineRepository;
 import admin.model.Ward;
 import common.constants.FileConstants;
 import common.session.SessionManager;
@@ -28,6 +32,7 @@ class WardInsuranceFacilityServiceFunctionalTest {
         Files.deleteIfExists(Path.of(FileConstants.WARDS_FILE));
         Files.deleteIfExists(Path.of(FileConstants.INSURANCE_FILE));
         Files.deleteIfExists(Path.of(FileConstants.FACILITIES_FILE));
+        Files.deleteIfExists(Path.of(FileConstants.MEDICINES_FILE));
         SessionManager.setCurrentUser(new AdminStaff("U001", "admin", "x", "Admin", "M", "0123456789", "admin@example.com", "ADMIN"));
     }
 
@@ -52,10 +57,30 @@ class WardInsuranceFacilityServiceFunctionalTest {
     void insuranceCoverageMustBeANonNegativeNumber() {
         InsuranceService insurance = new InsuranceService();
 
-        assertThrows(IllegalArgumentException.class, () -> insurance.addPlan("Basic", "-1"));
-        assertThrows(IllegalArgumentException.class, () -> insurance.addPlan(" ", "100"));
-        assertNotNull(insurance.addPlan("Basic", "100"));
+        assertThrows(IllegalArgumentException.class, () -> insurance.addPlan("Basic", "-1", List.of()));
+        assertThrows(IllegalArgumentException.class, () -> insurance.addPlan(" ", "100", List.of()));
+        assertNotNull(insurance.addPlan("Basic", "100", List.of()));
         assertEquals(1, insurance.getAllPlans().size());
+    }
+
+    @Test
+    void aPlanCoversOnlyMedicinesFromTheList() {
+        InsuranceService insurance = new InsuranceService();
+        MedicineRepository medicines = new MedicineRepository();
+        medicines.addMedicine(new Medicine("M001", "Paracetamol 500mg", 5.5));
+        medicines.addMedicine(new Medicine("M002", "Loratadine 10mg", 12.0));
+
+        assertThrows(IllegalArgumentException.class, () -> insurance.addPlan("Basic", "30", List.of("M009")));
+        Insurance plan = insurance.addPlan("Basic", "30", List.of("M001"));
+        assertEquals(List.of("M001"), insurance.getPlan(plan.getInsuranceId()).getMedicineIds());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> insurance.updatePlan(plan.getInsuranceId(), "Basic", "30.0", List.of("M001")),
+                "Saving with no changes is reported");
+        assertTrue(insurance.updatePlan(plan.getInsuranceId(), "Basic", "30", List.of("M001", "M002")));
+        assertEquals(List.of("M001", "M002"), insurance.getPlan(plan.getInsuranceId()).getMedicineIds());
+        assertTrue(insurance.updatePlan(plan.getInsuranceId(), "Basic", "30", List.of()));
+        assertTrue(insurance.getPlan(plan.getInsuranceId()).getMedicineIds().isEmpty());
     }
 
     @Test
@@ -76,7 +101,7 @@ class WardInsuranceFacilityServiceFunctionalTest {
         SessionManager.setCurrentUser(new Doctor("U002", "drtan", "x", "Dr Tan", "M", "0123456789", "tan@example.com", "DOCTOR"));
 
         assertThrows(SecurityException.class, () -> new WardService().getAllWards());
-        assertThrows(SecurityException.class, () -> new InsuranceService().addPlan("Basic", "100"));
+        assertThrows(SecurityException.class, () -> new InsuranceService().addPlan("Basic", "100", List.of()));
         assertThrows(SecurityException.class, () -> new FacilityService().getFacilities(FacilityType.LAB));
     }
 }

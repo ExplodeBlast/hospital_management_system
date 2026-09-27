@@ -15,6 +15,7 @@ public class HospitalReport {
     private final double averageDoctorRating;
 
     private final int totalBills;
+    private final double totalMedicineCost;
     private final double totalRevenue;
     private final double totalInsurancePaid;
     private final double totalPatientPaid;
@@ -26,6 +27,7 @@ public class HospitalReport {
             int totalDoctorShifts,
             double averageDoctorRating,
             int totalBills,
+            double totalMedicineCost,
             double totalRevenue,
             double totalInsurancePaid,
             double totalPatientPaid
@@ -36,6 +38,7 @@ public class HospitalReport {
         this.totalDoctorShifts = totalDoctorShifts;
         this.averageDoctorRating = averageDoctorRating;
         this.totalBills = totalBills;
+        this.totalMedicineCost = totalMedicineCost;
         this.totalRevenue = totalRevenue;
         this.totalInsurancePaid = totalInsurancePaid;
         this.totalPatientPaid = totalPatientPaid;
@@ -64,6 +67,10 @@ public class HospitalReport {
 
     public int getTotalBills() {
         return totalBills;
+    }
+
+    public double getTotalMedicineCost() {
+        return totalMedicineCost;
     }
 
     public double getTotalRevenue() {

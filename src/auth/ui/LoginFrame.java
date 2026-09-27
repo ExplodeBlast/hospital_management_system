@@ -64,9 +64,13 @@ public class LoginFrame extends JFrame {
         JButton registerButton = new JButton("Register");
         registerButton.addActionListener(e -> onRegister());
 
+        JButton forgotButton = new JButton("Forgot Password?");
+        forgotButton.addActionListener(e -> onForgotPassword());
+
         JPanel buttonPanel = new JPanel();
         buttonPanel.add(loginButton);
         buttonPanel.add(registerButton);
+        buttonPanel.add(forgotButton);
 
         gbc.gridy = 3;
         gbc.gridx = 0;
@@ -97,6 +101,12 @@ public class LoginFrame extends JFrame {
 
         SessionManager.setCurrentUser(user);
 
+        if (user.isMustChangePassword() && !askForNewPassword(user)) {
+            SessionManager.logout();
+            passwordField.setText("");
+            return;
+        }
+
         boolean opened;
         try {
             opened = DashboardRouter.open(user);
@@ -116,7 +126,56 @@ public class LoginFrame extends JFrame {
         dispose();
     }
 
+    private boolean askForNewPassword(User user) {
+        JPasswordField newField = new JPasswordField(15);
+        JPasswordField confirmField = new JPasswordField(15);
+
+        JPanel panel = new JPanel(new GridLayout(2, 2, 8, 8));
+        panel.add(new JLabel("New Password:"));
+        panel.add(newField);
+        panel.add(new JLabel("Confirm Password:"));
+        panel.add(confirmField);
+        Object[] message = {"You must set a new password before you continue.", panel};
+
+        while (true) {
+            int result = JOptionPane.showConfirmDialog(this, message, "Set a New Password",
+                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+            if (result != JOptionPane.OK_OPTION) return false;
+
+            String newPwd = new String(newField.getPassword());
+            if (!newPwd.equals(new String(confirmField.getPassword()))) {
+                JOptionPane.showMessageDialog(this, "New passwords do not match.", "Error", JOptionPane.ERROR_MESSAGE);
+                continue;
+            }
+            try {
+                if (authService.setNewPassword(user, newPwd)) {
+                    return true;
+                }
+                JOptionPane.showMessageDialog(this, "Your new password could not be saved. Please try again.",
+                                            "Error", JOptionPane.ERROR_MESSAGE);
+                return false;
+            } catch (IllegalArgumentException | SecurityException e) {
+                JOptionPane.showMessageDialog(this, e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
     private void onRegister() {
         new RegisterFrame(this).setVisible(true);
+    }
+
+    private void onForgotPassword() {
+        String userId = JOptionPane.showInputDialog(this, "Enter your user ID or username:",
+                                                    "Forgot Password", JOptionPane.QUESTION_MESSAGE);
+        if (userId == null) return;
+
+        try {
+            authService.requestPasswordReset(userId.trim());
+        } catch (IllegalArgumentException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        JOptionPane.showMessageDialog(this, "If that account exists, an admin has been asked to reset its password.",
+                                    "Forgot Password", JOptionPane.INFORMATION_MESSAGE);
     }
 }

@@ -32,6 +32,8 @@ import manager.model.DoctorShift;
 import manager.repository.DoctorShiftRepository;
 import medicalrecord.model.MedicalRecord;
 import medicalrecord.repository.MedicalRecordRepository;
+import notification.model.Notification;
+import notification.service.NotificationService;
 import patient.model.Feedback;
 import patient.repository.FeedbackRepository;
 import shared.model.User;
@@ -48,7 +50,7 @@ class UserServiceFunctionalTest {
         for (String file : new String[]{FileConstants.USERS_FILE, FileConstants.CONSULTATION_RATES_FILE,
                 FileConstants.DEPARTMENTS_FILE, FileConstants.DOCTOR_MANAGERS_FILE, FileConstants.APPOINTMENTS_FILE,
                 FileConstants.MEDICAL_RECORDS_FILE, FileConstants.BILLING_FILE, FileConstants.FEEDBACK_FILE,
-                FileConstants.DOCTOR_SHIFTS_FILE, FileConstants.ID_COUNTERS_FILE}) {
+                FileConstants.DOCTOR_SHIFTS_FILE, FileConstants.ID_COUNTERS_FILE, FileConstants.NOTIFICATIONS_FILE}) {
             Files.deleteIfExists(Path.of(file));
         }
         new UserRepository().addUser(admin);
@@ -72,8 +74,22 @@ class UserServiceFunctionalTest {
         assertNotNull(doctor);
         assertEquals("U002", doctor.getUserID(), "The new ID is returned so the screen can show it");
         assertEquals(80.0, new ConsultationRateRepository().findByDoctorId("U002").getAmount());
-        assertNotNull(new AuthenticationService().login("drtan", "Password123".toCharArray()),
-                "The initial password the admin typed must work");
+        User loggedIn = new AuthenticationService().login("drtan", "Password123".toCharArray());
+        assertNotNull(loggedIn, "The initial password the admin typed must work");
+        assertTrue(loggedIn.isMustChangePassword(), "The doctor must replace the password the admin chose");
+    }
+
+    @Test
+    void aNewUserIsWelcomedAndTheAdminIsNotNotified() {
+        User created = addPatient("mia");
+
+        assertTrue(new NotificationService().getInbox("U001").isEmpty());
+        SessionManager.setCurrentUser(created);
+        List<Notification> inbox = new NotificationService().getInbox(created.getUserID());
+        assertEquals(1, inbox.size());
+        assertEquals("ACCOUNT", inbox.get(0).getType());
+        assertEquals("Welcome, Patient mia. An admin has created your patient account (" + created.getUserID() + ").",
+                inbox.get(0).getMessage());
     }
 
     @Test
@@ -143,7 +159,7 @@ class UserServiceFunctionalTest {
                 "2030-01-01", "10:00", "BOOKED"));
         new MedicalRecordRepository().save(new MedicalRecord("MR001", withRecord.getUserID(), "U099", "2030-01-01",
                 "BP 120/80", "Flu", "Rest", "", "", ""));
-        new BillingRepository().add(new Billing("B001", withBill.getUserID(), 80, 0, 80, "U099"));
+        new BillingRepository().add(new Billing("B001", withBill.getUserID(), 80, 0, 80, "U099", 0, ""));
         new FeedbackRepository().addFeedback(new Feedback(withFeedback.getUserID(), "U099", 5, "Great"));
 
         for (User user : List.of(doctor, withAppointment, withRecord, withBill, withFeedback)) {
@@ -159,7 +175,7 @@ class UserServiceFunctionalTest {
     void multiDeleteIsAllOrNothing() {
         User free = addPatient("free");
         User busy = addPatient("busy");
-        new BillingRepository().add(new Billing("B001", busy.getUserID(), 80, 0, 80, "U099"));
+        new BillingRepository().add(new Billing("B001", busy.getUserID(), 80, 0, 80, "U099", 0, ""));
 
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> service.deleteUsers(new String[]{free.getUserID(), busy.getUserID()}));
@@ -191,6 +207,14 @@ class UserServiceFunctionalTest {
     }
 
     @Test
+    void anAdminEditingThemselvesUpdatesTheLoggedInUser() {
+        assertTrue(service.updateUser("U001", "admin", "New Name", "M", "0123456789", "admin@example.com"));
+
+        assertEquals("New Name", SessionManager.getCurrentUser().getFullName());
+        assertEquals("New Name", service.getUser("U001").getFullName());
+    }
+
+    @Test
     void anAdminCannotGiveAUserAnIdLikeUsername() {
         assertThrows(IllegalArgumentException.class, () -> addPatient("U050"));
         User patient = addPatient("pat");
@@ -216,5 +240,38 @@ class UserServiceFunctionalTest {
         assertThrows(SecurityException.class, () -> service.getAllUsers());
         assertThrows(SecurityException.class, () -> addDoctor("drtan", "80"));
         assertThrows(SecurityException.class, () -> service.deleteUsers(new String[]{"U001"}));
+    }
+
+    @Test
+    void resettingAPasswordGivesATemporaryOneThatMustBeReplaced() {
+        User patient = addPatient("mia");
+
+        String temporaryPassword = service.resetPassword(patient.getUserID());
+
+        assertEquals(8, temporaryPassword.length());
+        assertNotEquals(temporaryPassword, service.resetPassword(patient.getUserID()));
+        temporaryPassword = service.resetPassword(patient.getUserID());
+        AuthenticationService authService = new AuthenticationService();
+        assertNull(authService.login("mia", "Password123".toCharArray()));
+        User loggedIn = authService.login("mia", temporaryPassword.toCharArray());
+        assertTrue(loggedIn.isMustChangePassword());
+        assertTrue(new UserRepository().findById(patient.getUserID()).isMustChangePassword());
+        SessionManager.setCurrentUser(loggedIn);
+        List<Notification> inbox = new NotificationService().getInbox(patient.getUserID());
+        assertEquals("An admin reset your password. You will need to set a new one at your next login.",
+                inbox.get(inbox.size() - 1).getMessage());
+    }
+
+    @Test
+    void resettingAPasswordIsRefusedForYourselfAMissingUserAndNonAdmins() {
+        User patient = addPatient("mia");
+
+        assertThrows(IllegalArgumentException.class, () -> service.resetPassword("U001"));
+        assertThrows(IllegalArgumentException.class, () -> service.resetPassword("U999"));
+        SessionManager.setCurrentUser(patient);
+        assertThrows(SecurityException.class, () -> service.resetPassword(patient.getUserID()));
+
+        assertEquals("x", new UserRepository().findById("U001").getPassword());
+        assertNotNull(new AuthenticationService().login("mia", "Password123".toCharArray()));
     }
 }

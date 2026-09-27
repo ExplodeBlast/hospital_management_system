@@ -16,10 +16,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import admin.model.Department;
+import admin.model.Insurance;
 import admin.repository.DepartmentRepository;
+import admin.repository.InsuranceRepository;
 import billing.model.Billing;
 import billing.repository.BillingRepository;
 import common.constants.FileConstants;
+import prescription.model.Prescription;
+import prescription.repository.PrescriptionRepository;
+import shared.model.User;
+import shared.repository.UserRepository;
 
 /**
  * Functional tests: drive the real DataFiles.ensureAdminUserExists the way
@@ -58,7 +64,8 @@ class DataFilesFunctionalTest {
         assertEquals(1, lines.size());
         assertTrue(lines.get(0).startsWith("U001|admin|"),
                 "The admin row should use the same 3-digit ID format as every other generated user ID");
-        assertTrue(lines.get(0).endsWith("|ADMIN"), "The admin row must have the ADMIN role");
+        assertTrue(lines.get(0).endsWith("|ADMIN|true"),
+                "The admin row must have the ADMIN role, and admin/admin must be changed at the first login");
     }
 
     @Test
@@ -75,20 +82,20 @@ class DataFilesFunctionalTest {
     @Test
     void leavesAPreExistingAdminRowUntouched() {
         FileManager.addLine(FileConstants.USERS_FILE,
-                "U001|root|somehash|Root Admin|M|0000000000|root@example.com|ADMIN");
+                "U001|root|somehash|Root Admin|M|0000000000|root@example.com|ADMIN|false");
 
         boolean ok = DataFiles.ensureAdminUserExists();
 
         assertTrue(ok);
         List<String> lines = FileManager.readLines(FileConstants.USERS_FILE);
         assertEquals(1, lines.size(), "An existing U001 row must not be duplicated");
-        assertEquals("U001|root|somehash|Root Admin|M|0000000000|root@example.com|ADMIN", lines.get(0));
+        assertEquals("U001|root|somehash|Root Admin|M|0000000000|root@example.com|ADMIN|false", lines.get(0));
     }
 
     @Test
     void doesNotRecreateTheDefaultAdminWhenAnotherAdminStillExists() {
         FileManager.addLine(FileConstants.USERS_FILE,
-                "U007|boss|somehash|Boss|F|0123456789|boss@example.com|ADMIN");
+                "U007|boss|somehash|Boss|F|0123456789|boss@example.com|ADMIN|false");
 
         boolean ok = DataFiles.ensureAdminUserExists();
 
@@ -100,7 +107,7 @@ class DataFilesFunctionalTest {
     @Test
     void doesNotCreateASecondAdminUsernameWhenAdminIsAlreadyTaken() {
         FileManager.addLine(FileConstants.USERS_FILE,
-                "U002|Admin|somehash|Not An Admin|M|0123456789|someone@example.com|PATIENT");
+                "U002|Admin|somehash|Not An Admin|M|0123456789|someone@example.com|PATIENT|false");
 
         boolean ok = DataFiles.ensureAdminUserExists();
 
@@ -128,22 +135,87 @@ class DataFilesFunctionalTest {
     }
 
     @Test
-    void migrateGivesAnOldFiveColumnBillABlankDoctorId() throws IOException {
+    void migrateGivesOldBillsABlankDoctorIdNoMedicinesAndNoAppointment() throws IOException {
         Files.deleteIfExists(Path.of(FileConstants.BILLING_FILE));
         FileManager.addLine(FileConstants.BILLING_FILE, "B001|P001|80.0|0.0|80.0");
         FileManager.addLine(FileConstants.BILLING_FILE, "B002|P001|90.0|0.0|90.0|U002");
+        FileManager.addLine(FileConstants.BILLING_FILE, "B003|P001|90.0|0.0|95.0|U002|5.0|APT003");
 
         assertTrue(DataFiles.migrate());
         DataFiles.migrate();
 
-        assertEquals(List.of("B001|P001|80.0|0.0|80.0|", "B002|P001|90.0|0.0|90.0|U002"),
+        assertEquals(List.of("B001|P001|80.0|0.0|80.0||0.0|", "B002|P001|90.0|0.0|90.0|U002|0.0|",
+                        "B003|P001|90.0|0.0|95.0|U002|5.0|APT003"),
                 FileManager.readLines(FileConstants.BILLING_FILE));
         Billing old = new BillingRepository().findById("B001");
         assertNotNull(old, "The migrated bill must load again");
         assertEquals("", old.getDoctorId());
-        for (SelfCheckIssue issue : DataFiles.selfCheck().getIssues()) {
-            assertFalse(issue.getfilePath().equals(FileConstants.BILLING_FILE), issue.getmessage());
-        }
+        assertEquals(0.0, old.getMedicineCost());
+        assertEquals("", old.getAppointmentId());
+        assertTrue(issuesIn(DataFiles.selfCheck(), FileConstants.BILLING_FILE).isEmpty());
+    }
+
+    @Test
+    void migrateGivesOldInsurancePlansNoCoveredMedicines() throws IOException {
+        Files.deleteIfExists(Path.of(FileConstants.INSURANCE_FILE));
+        FileManager.addLine(FileConstants.INSURANCE_FILE, "I001|Basic Health Plan|30.0");
+        FileManager.addLine(FileConstants.INSURANCE_FILE, "I002|Premium Health Plan|100.0|M001;M002");
+
+        assertTrue(DataFiles.migrate());
+        DataFiles.migrate();
+
+        assertEquals(List.of("I001|Basic Health Plan|30.0|", "I002|Premium Health Plan|100.0|M001;M002"),
+                FileManager.readLines(FileConstants.INSURANCE_FILE));
+        Insurance old = new InsuranceRepository().findById("I001");
+        assertNotNull(old, "The migrated plan must load again");
+        assertTrue(old.getMedicineIds().isEmpty());
+        assertTrue(issuesIn(DataFiles.selfCheck(), FileConstants.INSURANCE_FILE).isEmpty());
+    }
+
+    @Test
+    void migrateGivesOldPrescriptionsABlankMedicineId() throws IOException {
+        Files.deleteIfExists(Path.of(FileConstants.PRESCRIPTIONS_FILE));
+        FileManager.addLine(FileConstants.PRESCRIPTIONS_FILE, "PR001|MR001|Paracetamol 500mg|1 tablet|3 days|");
+
+        assertTrue(DataFiles.migrate());
+        DataFiles.migrate();
+
+        assertEquals(List.of("PR001|MR001|Paracetamol 500mg|1 tablet|3 days||"),
+                FileManager.readLines(FileConstants.PRESCRIPTIONS_FILE));
+        List<Prescription> loaded = new PrescriptionRepository().findByRecordId("MR001");
+        assertEquals(1, loaded.size(), "The migrated prescription must load again");
+        assertEquals("Paracetamol 500mg", loaded.get(0).getMedicine());
+        assertEquals("", loaded.get(0).getMedicineId());
+        assertTrue(issuesIn(DataFiles.selfCheck(), FileConstants.PRESCRIPTIONS_FILE).isEmpty());
+    }
+
+    @Test
+    void theMedicineFileIsCreatedOnStartupAndChecked() throws IOException {
+        Files.deleteIfExists(Path.of(FileConstants.MEDICINES_FILE));
+        assertTrue(List.of(FileConstants.ALL_DATA_FILES).contains(FileConstants.MEDICINES_FILE));
+
+        FileManager.addLine(FileConstants.MEDICINES_FILE, "M001|Paracetamol 500mg|5.5");
+        FileManager.addLine(FileConstants.MEDICINES_FILE, "M002|Loratadine 10mg|cheap");
+        List<SelfCheckIssue> issues = issuesIn(DataFiles.selfCheck(), FileConstants.MEDICINES_FILE);
+        Files.deleteIfExists(Path.of(FileConstants.MEDICINES_FILE));
+
+        assertEquals(1, issues.size());
+        assertEquals(2, issues.get(0).getlineNumber());
+    }
+
+    @Test
+    void migrateGivesAnOldEightColumnUserAFalseMustChangePasswordFlag() {
+        FileManager.addLine(FileConstants.USERS_FILE, "U001|admin|somehash|Admin|M|0000000000|admin@gmail.com|ADMIN");
+
+        assertTrue(DataFiles.migrate());
+        DataFiles.migrate();
+
+        assertEquals(List.of("U001|admin|somehash|Admin|M|0000000000|admin@gmail.com|ADMIN|false"),
+                FileManager.readLines(FileConstants.USERS_FILE));
+        User loaded = new UserRepository().findById("U001");
+        assertNotNull(loaded, "The migrated user must still be able to log in");
+        assertFalse(loaded.isMustChangePassword());
+        assertTrue(issuesIn(DataFiles.selfCheck(), FileConstants.USERS_FILE).isEmpty());
     }
 
     @Test

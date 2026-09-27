@@ -12,6 +12,7 @@ import admin.model.ConsultationRate;
 import admin.model.Department;
 import admin.model.DoctorManagerAssignment;
 import admin.model.Insurance;
+import admin.model.Medicine;
 import admin.model.Facility;
 import admin.model.Ward;
 import appointment.model.Appointment;
@@ -55,6 +56,7 @@ public class DataFiles {
         SCHEMAS.put(FileConstants.DOCTOR_SHIFTS_FILE, DoctorShift.getColumns());
         SCHEMAS.put(FileConstants.CONSULTATION_RATES_FILE, ConsultationRate.getColumns());
         SCHEMAS.put(FileConstants.INSURANCE_FILE, Insurance.getColumns());
+        SCHEMAS.put(FileConstants.MEDICINES_FILE, Medicine.getColumns());
         SCHEMAS.put(FileConstants.NOTIFICATIONS_FILE, Notification.getColumns());
         SCHEMAS.put(FileConstants.ACTIVITY_LOG_FILE, Audit.getColumns());
         SCHEMAS.put(FileConstants.DOCTOR_MANAGERS_FILE, DoctorManagerAssignment.getColumns());
@@ -87,6 +89,16 @@ public class DataFiles {
 
     private static final int BILLING_COLUMNS_BEFORE_DOCTOR_ID = 5;
 
+    private static final int BILLING_COLUMNS_BEFORE_MEDICINE_COST = 6;
+
+    private static final int BILLING_COLUMNS_BEFORE_APPOINTMENT_ID = 7;
+
+    private static final int USERS_COLUMNS_BEFORE_MUST_CHANGE_PASSWORD = 8;
+
+    private static final int INSURANCE_COLUMNS_BEFORE_MEDICINE_IDS = 3;
+
+    private static final int PRESCRIPTIONS_COLUMNS_BEFORE_MEDICINE_ID = 6;
+
     /**
      * Brings data files written against an older column layout up to the
      * current one. Safe to run on every start: a file already in the current
@@ -96,31 +108,49 @@ public class DataFiles {
     public static boolean migrate() {
         boolean departments = addMissingTrailingColumns(FileConstants.DEPARTMENTS_FILE,
                                                         DEPARTMENTS_COLUMNS_BEFORE_DOCTOR_IDS,
-                                                        Department.getColumns().length);
+                                                        Department.getColumns().length, "");
+        // Each billing column starts with a different value, so an old bill
+        // is brought forward one layout at a time.
         boolean billing = addMissingTrailingColumns(FileConstants.BILLING_FILE,
                                                     BILLING_COLUMNS_BEFORE_DOCTOR_ID,
-                                                    Billing.getColumns().length);
-        return departments && billing;
+                                                    BILLING_COLUMNS_BEFORE_MEDICINE_COST, "")
+                && addMissingTrailingColumns(FileConstants.BILLING_FILE,
+                                             BILLING_COLUMNS_BEFORE_MEDICINE_COST,
+                                             BILLING_COLUMNS_BEFORE_APPOINTMENT_ID, "0.0")
+                && addMissingTrailingColumns(FileConstants.BILLING_FILE,
+                                             BILLING_COLUMNS_BEFORE_APPOINTMENT_ID,
+                                             Billing.getColumns().length, "");
+        boolean users = addMissingTrailingColumns(FileConstants.USERS_FILE,
+                                                  USERS_COLUMNS_BEFORE_MUST_CHANGE_PASSWORD,
+                                                  User.getColumns().length, "false");
+        boolean insurance = addMissingTrailingColumns(FileConstants.INSURANCE_FILE,
+                                                      INSURANCE_COLUMNS_BEFORE_MEDICINE_IDS,
+                                                      Insurance.getColumns().length, "");
+        boolean prescriptions = addMissingTrailingColumns(FileConstants.PRESCRIPTIONS_FILE,
+                                                          PRESCRIPTIONS_COLUMNS_BEFORE_MEDICINE_ID,
+                                                          Prescription.getColumns().length, "");
+        return departments && billing && users && insurance && prescriptions;
     }
 
     /**
-     * Appends the empty trailing columns a file's rows have grown since they
-     * were written. Only rows with exactly the old column count are rewritten -
+     * Appends the trailing columns a file's rows have grown since they were
+     * written. Only rows with exactly the old column count are rewritten -
      * a row that is short for any other reason is left for selfCheck to report
      * rather than quietly padded into a valid-looking one.
      * @param filePath The file to migrate.
      * @param oldColumns The column count the rows were written with.
      * @param newColumns The column count the model expects now.
+     * @param value The value each new column starts with.
      * @return true if every row that needed rewriting was rewritten.
      */
-    private static boolean addMissingTrailingColumns(String filePath, int oldColumns, int newColumns) {
+    private static boolean addMissingTrailingColumns(String filePath, int oldColumns, int newColumns, String value) {
         if (newColumns <= oldColumns) return true;
 
         boolean allRewritten = true;
         for (String line : FileManager.readLines(filePath)) {
             if (line.split("\\|", -1).length != oldColumns) continue;
 
-            String migrated = line + "|".repeat(newColumns - oldColumns);
+            String migrated = line + ("|" + value).repeat(newColumns - oldColumns);
             if (!FileManager.editLine(filePath, line, migrated)) {
                 allRewritten = false;
             }
@@ -200,6 +230,7 @@ public class DataFiles {
 
         String id = CreateNewID.newID(FileConstants.USERS_FILE, "U");
         User admin = new AdminStaff(id, "admin", EncryptionService.hash("admin"), "Admin", "M", "0000000000", "admin@gmail.com", "ADMIN");
+        admin.setMustChangePassword(true);
         return FileManager.addLine(FileConstants.USERS_FILE, admin.toLine());
     }
 }

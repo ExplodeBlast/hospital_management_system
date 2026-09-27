@@ -17,6 +17,15 @@ public class PrescriptionRepository {
         return FileManager.deleteLine(FileConstants.PRESCRIPTIONS_FILE, prescription.toLine());
     }
 
+    public List<Prescription> findAll() {
+        List<Prescription> result = new ArrayList<>();
+        for (String line : FileManager.readLines(FileConstants.PRESCRIPTIONS_FILE)) {
+            Prescription prescription = Prescription.fromLine(line);
+            if (prescription != null) result.add(prescription);
+        }
+        return result;
+    }
+
     public List<Prescription> findByRecordId(String recordId) {
         List<Prescription> result = new ArrayList<>();
         for (String line : FileManager.readLines(FileConstants.PRESCRIPTIONS_FILE)) {

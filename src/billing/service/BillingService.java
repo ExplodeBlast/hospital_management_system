@@ -2,12 +2,21 @@ package billing.service;
 
 import admin.model.ConsultationRate;
 import admin.model.Insurance;
+import admin.model.Medicine;
 import admin.repository.ConsultationRateRepository;
 import admin.repository.InsuranceRepository;
+import admin.repository.MedicineRepository;
+import appointment.model.Appointment;
+import appointment.repository.AppointmentRepository;
 import billing.model.Billing;
 import billing.repository.BillingRepository;
 import common.constants.FileConstants;
 import common.session.SessionManager;
+import medicalrecord.model.MedicalRecord;
+import medicalrecord.repository.MedicalRecordRepository;
+import notification.service.NotificationService;
+import prescription.model.Prescription;
+import prescription.repository.PrescriptionRepository;
 import shared.model.User;
 import shared.repository.UserRepository;
 import shared.service.CreateNewID;
@@ -25,6 +34,10 @@ public class BillingService {
     private final ConsultationRateRepository rateRepository = new ConsultationRateRepository();
     private final InsuranceRepository insuranceRepository = new InsuranceRepository();
     private final UserRepository userRepository = new UserRepository();
+    private final AppointmentRepository appointmentRepository = new AppointmentRepository();
+    private final MedicalRecordRepository recordRepository = new MedicalRecordRepository();
+    private final PrescriptionRepository prescriptionRepository = new PrescriptionRepository();
+    private final MedicineRepository medicineRepository = new MedicineRepository();
 
     public BillingService() {
         this(new BillingRepository());
@@ -41,45 +54,76 @@ public class BillingService {
     }
 
     /**
-     * Bills a patient for one consultation.
-     * The fee is the doctor's configured consultation rate; insurance pays up
-     * to its coverage amount, and the patient pays the rest.
-     * @param patientId The patient being billed.
-     * @param doctorId The doctor who held the consultation.
+     * Bills a patient for one appointment: the consultation fee plus the
+     * medicines prescribed at that visit.
+     * The fee is the doctor's configured consultation rate. Insurance pays up
+     * to its coverage amount of the fee, and the whole price of every
+     * medicine the plan covers; the patient pays the rest.
+     * @param appointmentId The appointment being billed.
+     * @param recordId The medical record written at that appointment.
      * @param insuranceId The patient's insurance plan, or null/blank if none.
      * @return The saved bill.
      * @throws IllegalStateException if Admin has not set a rate for this doctor.
-     * @throws IllegalArgumentException if the insurance ID is not a known plan.
+     * @throws IllegalArgumentException if the appointment was already billed,
+     *         the record is not from it, or the insurance ID is not a known plan.
      */
-    public Billing createBill(String patientId, String doctorId, String insuranceId) {
+    public Billing createBill(String appointmentId, String recordId, String insuranceId) {
         User doctor = SessionManager.requireRole("DOCTOR");
-        if (!doctor.getUserID().equals(doctorId)) {
+        Appointment appointment = appointmentId == null ? null : appointmentRepository.findById(appointmentId);
+        if (appointment == null) {
+            throw new IllegalArgumentException("Appointment " + appointmentId + " does not exist.");
+        }
+        if (!doctor.getUserID().equals(appointment.getDoctorId())) {
             throw new SecurityException("You can only bill for your own consultations.");
         }
-        User patient = patientId == null ? null : userRepository.findById(patientId);
+        for (Billing existing : repository.getAll()) {
+            if (appointmentId.equals(existing.getAppointmentId())) {
+                throw new IllegalArgumentException("Appointment " + appointmentId + " has already been billed ("
+                        + existing.getBillId() + ").");
+            }
+        }
+        String patientId = appointment.getPatientId();
+        User patient = userRepository.findById(patientId);
         if (patient == null || !patient.getRole().equals("PATIENT")) {
             throw new IllegalArgumentException("Patient " + patientId + " does not exist.");
         }
-        ConsultationRate rate = rateRepository.findByDoctorId(doctorId);
+        MedicalRecord record = recordId == null ? null : recordRepository.findById(recordId);
+        if (record == null || !record.getPatientId().equals(patientId) || !record.getDoctorId().equals(doctor.getUserID())) {
+            throw new IllegalArgumentException("Medical record " + recordId + " is not from appointment " + appointmentId + ".");
+        }
+        ConsultationRate rate = rateRepository.findByDoctorId(doctor.getUserID());
         if (rate == null) {
             throw new IllegalStateException(
-                    "No consultation rate has been set for doctor " + doctorId + ". Ask Admin to configure one."
+                    "No consultation rate has been set for doctor " + doctor.getUserID() + ". Ask Admin to configure one."
             );
         }
         double fee = rate.getAmount();
 
-        double deduction = 0.0;
+        Insurance insurance = null;
         if (insuranceId != null && !insuranceId.trim().isEmpty()) {
-            Insurance insurance = insuranceRepository.findById(insuranceId.trim());
+            insurance = insuranceRepository.findById(insuranceId.trim());
             if (insurance == null) {
                 throw new IllegalArgumentException("Unknown insurance plan: " + insuranceId);
             }
-            deduction = Math.min(fee, insurance.getCoverage()); // insurance never pays more than the fee
         }
+        double deduction = insurance == null ? 0.0 : Math.min(fee, insurance.getCoverage()); // insurance never pays more than the fee
+        double medicineCost = 0.0;
+        for (Prescription prescription : prescriptionRepository.findByRecordId(record.getRecordId())) {
+            Medicine medicine = medicineRepository.findById(prescription.getMedicineId());
+            if (medicine == null) continue;
+            medicineCost += medicine.getPrice();
+            if (insurance != null && insurance.getMedicineIds().contains(medicine.getMedicineId())) {
+                deduction += medicine.getPrice();
+            }
+        }
+        double finalAmount = Math.max(0.0, fee + medicineCost - deduction);
 
         String billId = CreateNewID.newID(FileConstants.BILLING_FILE, "B");
-        Billing bill = new Billing(billId, patientId, fee, deduction, fee - deduction, doctorId);
+        Billing bill = new Billing(billId, patientId, fee, deduction, finalAmount, doctor.getUserID(), medicineCost, appointmentId);
         repository.add(bill);
+        new NotificationService().send(patientId, "BILLING", "New bill " + billId + " for your consultation with "
+                + doctor.getFullName() + " (" + appointmentId + "): RM " + String.format("%.2f", fee + medicineCost)
+                + " in total, RM " + String.format("%.2f", finalAmount) + " to pay.");
         return bill;
     }
 
@@ -179,8 +223,22 @@ public class BillingService {
         return total;
     }
 
+    /**
+     * Calculates the total price of the medicines billed.
+     */
+    public double getTotalMedicineCost() {
+        SessionManager.requireRole("MANAGER", "ADMIN");
+        double total = 0.0;
+
+        for (Billing billing : repository.getAll()) {
+            total += billing.getMedicineCost();
+        }
+
+        return total;
+    }
+
     public double getTotalRevenue() {
-        return getTotalConsultationFees();
+        return getTotalConsultationFees() + getTotalMedicineCost();
     }
 
     /**

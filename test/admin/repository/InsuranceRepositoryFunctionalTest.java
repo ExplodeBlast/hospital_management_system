@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -65,6 +66,17 @@ class InsuranceRepositoryFunctionalTest {
     @Test
     void updateInsuranceReturnsFalseWhenNoSuchPlan() {
         assertFalse(repository.updateInsurance(new Insurance("I999", "Ghost Plan", 0.0)));
+    }
+
+    @Test
+    void thePlansCoveredMedicinesAreSavedAndLoadedBack() {
+        repository.addInsurance(new Insurance("I001", "Premium Plan", 100.0, List.of("M001", "M003")));
+        repository.addInsurance(new Insurance("I002", "Basic Plan", 30.0));
+
+        assertEquals(List.of("M001", "M003"), repository.findById("I001").getMedicineIds());
+        assertTrue(repository.findById("I002").getMedicineIds().isEmpty());
+        assertEquals("I001|Premium Plan|100.0|M001;M003", new Insurance("I001", "Premium Plan", 100.0, List.of("M001", "M003")).toLine());
+        assertEquals("I002|Basic Plan|30.0|", Insurance.fromLine("I002|Basic Plan|30.0|").toLine());
     }
 
     @Test

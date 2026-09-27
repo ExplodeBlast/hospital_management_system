@@ -7,6 +7,7 @@ import admin.model.DoctorManagerAssignment;
 import admin.repository.DoctorManagerRepository;
 import audit.service.AuditService;
 import common.session.SessionManager;
+import notification.service.NotificationService;
 import shared.model.User;
 import shared.repository.UserRepository;
 
@@ -50,6 +51,9 @@ public class DoctorManagerService {
         boolean saved = repository.add(new DoctorManagerAssignment(doctorId, managerId));
         if (saved) {
             new AuditService().logActivity(admin, "Assigned doctor " + doctorId + " to manager " + managerId + ".");
+            NotificationService notifications = new NotificationService();
+            notifications.send(doctorId, "ASSIGNMENT", nameOf(managerId) + " is now your manager.");
+            notifications.send(managerId, "ASSIGNMENT", nameOf(doctorId) + " (" + doctorId + ") has been assigned to you.");
         }
         return saved;
     }
@@ -68,19 +72,29 @@ public class DoctorManagerService {
         boolean saved = repository.update(new DoctorManagerAssignment(doctorId, managerId));
         if (saved) {
             new AuditService().logActivity(admin, "Moved doctor " + doctorId + " to manager " + managerId + ".");
+            NotificationService notifications = new NotificationService();
+            notifications.send(doctorId, "ASSIGNMENT", nameOf(managerId) + " is now your manager.");
+            notifications.send(current.getManagerId(), "ASSIGNMENT",
+                    nameOf(doctorId) + " (" + doctorId + ") is no longer assigned to you.");
+            notifications.send(managerId, "ASSIGNMENT", nameOf(doctorId) + " (" + doctorId + ") has been assigned to you.");
         }
         return saved;
     }
 
     public boolean unassignManager(String doctorId) {
         User admin = SessionManager.requireRole("ADMIN");
-        if (repository.findByDoctorId(doctorId) == null) {
+        DoctorManagerAssignment current = repository.findByDoctorId(doctorId);
+        if (current == null) {
             throw new IllegalArgumentException("Doctor " + doctorId + " has no manager.");
         }
 
         boolean removed = repository.deleteByDoctorId(doctorId);
         if (removed) {
             new AuditService().logActivity(admin, "Removed the manager of doctor " + doctorId + ".");
+            String managerId = current.getManagerId();
+            NotificationService notifications = new NotificationService();
+            notifications.send(doctorId, "ASSIGNMENT", nameOf(managerId) + " is no longer your manager.");
+            notifications.send(managerId, "ASSIGNMENT", nameOf(doctorId) + " (" + doctorId + ") is no longer assigned to you.");
         }
         return removed;
     }
@@ -91,6 +105,11 @@ public class DoctorManagerService {
                 repository.deleteByDoctorId(assignment.getDoctorId());
             }
         }
+    }
+
+    private String nameOf(String userId) {
+        User user = userRepository.findById(userId);
+        return user == null ? userId : user.getFullName();
     }
 
     private void checkDoctorAndManager(String doctorId, String managerId) {

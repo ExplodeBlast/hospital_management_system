@@ -1,6 +1,7 @@
 package appointment.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -8,6 +9,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +23,8 @@ import common.session.SessionManager;
 import doctor.model.Doctor;
 import manager.model.DoctorShift;
 import manager.repository.DoctorShiftRepository;
+import notification.model.Notification;
+import notification.service.NotificationService;
 import patient.model.Patient;
 import shared.model.User;
 import shared.repository.UserRepository;
@@ -45,6 +50,7 @@ class AppointmentServiceFunctionalTest {
         Files.deleteIfExists(file);
         Files.deleteIfExists(Path.of(FileConstants.USERS_FILE));
         Files.deleteIfExists(Path.of(FileConstants.DOCTOR_SHIFTS_FILE));
+        Files.deleteIfExists(Path.of(FileConstants.NOTIFICATIONS_FILE));
 
         users.addUser(doctorTan);
         users.addUser(doctorLim);
@@ -74,6 +80,24 @@ class AppointmentServiceFunctionalTest {
         assertEquals(day2, moved.getDate());
         assertEquals("14:30", moved.getTime());
         assertEquals("RESCHEDULED", moved.getStatus());
+    }
+
+    @Test
+    void theDoctorIsToldWhenAPatientBooksMovesOrCancels() {
+        Appointment booked = appointments.bookAppointment("P001", "U001", day1, "09:00");
+        String id = booked.getAppointmentId();
+        appointments.rescheduleAppointment(id, day2, "14:30");
+        appointments.cancelAppointment(id);
+
+        assertTrue(new NotificationService().getInbox("P001").isEmpty());
+        SessionManager.setCurrentUser(doctorTan);
+        List<Notification> inbox = new NotificationService().getInbox("U001");
+        assertEquals(3, inbox.size());
+        assertEquals("APPOINTMENT", inbox.get(0).getType());
+        assertEquals("Ali booked an appointment on " + day1 + " at 09:00 (" + id + ").", inbox.get(0).getMessage());
+        assertEquals("Ali moved the appointment on " + day1 + " at 09:00 to " + day2 + " at 14:30 (" + id + ").",
+                inbox.get(1).getMessage());
+        assertEquals("Ali cancelled the appointment on " + day2 + " at 14:30 (" + id + ").", inbox.get(2).getMessage());
     }
 
     @Test
@@ -267,5 +291,56 @@ class AppointmentServiceFunctionalTest {
         assertEquals(1, appointments.getDoctorShifts("U001", day1).size());
         assertEquals("08:00", appointments.getDoctorShifts("U002", day1).get(0).getStartTime());
         assertTrue(appointments.getDoctorShifts("U002", day2).isEmpty());
+    }
+
+    @Test
+    void availableDatesAreTheDoctorsUpcomingShiftDaysInOrder() {
+        String soon = LocalDate.now().plusDays(3).toString();
+        DoctorShiftRepository shifts = new DoctorShiftRepository();
+        shifts.create(new DoctorShift("SH004", "U001", day2, "18:00", "19:00"));
+        shifts.create(new DoctorShift("SH005", "U001", LocalDate.now().minusDays(1).toString(), "09:00", "17:00"));
+        shifts.create(new DoctorShift("SH006", "U001", soon, "09:00", "17:00"));
+
+        assertEquals(List.of(soon, day1, day2), appointments.getAvailableDates("U001"));
+        assertEquals(List.of(day1), appointments.getAvailableDates("U002"));
+    }
+
+    @Test
+    void availableTimesAreTheFreeSlotsInsideTheShift() {
+        SessionManager.setCurrentUser(siti);
+        Appointment taken = appointments.bookAppointment("P002", "U002", day1, "09:00");
+        SessionManager.setCurrentUser(ali);
+        appointments.bookAppointment("P001", "U001", day1, "11:00");
+
+        assertEquals(List.of("08:00", "08:30", "09:30", "10:00", "10:30", "11:30"),
+                appointments.getAvailableTimes("U002", day1));
+        assertTrue(appointments.getAvailableTimes("U002", noShiftDay).isEmpty());
+
+        SessionManager.setCurrentUser(siti);
+        appointments.cancelAppointment(taken.getAppointmentId());
+        assertTrue(appointments.getAvailableTimes("U002", day1).contains("09:00"));
+    }
+
+    @Test
+    void everyAvailableTimeCanBeBooked() {
+        List<String> times = appointments.getAvailableTimes("U002", day1);
+
+        assertEquals(8, times.size());
+        for (String time : times) {
+            assertEquals("BOOKED", appointments.bookAppointment("P001", "U002", day1, time).getStatus());
+        }
+        assertTrue(appointments.getAvailableTimes("U002", day1).isEmpty());
+    }
+
+    @Test
+    void pastTimesTodayAreLeftOut() {
+        String today = LocalDate.now().toString();
+        new DoctorShiftRepository().create(new DoctorShift("SH004", "U002", today, "00:00", "23:59"));
+
+        List<String> times = appointments.getAvailableTimes("U002", today);
+        assertFalse(times.contains("00:00"));
+        for (String time : times) {
+            assertTrue(LocalTime.parse(time).isAfter(LocalTime.now()));
+        }
     }
 }

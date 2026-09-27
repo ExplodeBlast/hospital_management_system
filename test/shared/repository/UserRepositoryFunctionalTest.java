@@ -1,6 +1,7 @@
 package shared.repository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -50,6 +51,18 @@ class UserRepositoryFunctionalTest {
         repository.addUser(new Doctor("U002", "drwho", "x", "Dr Who", "F", "0123456789", "who@example.com", "DOCTOR"));
 
         assertTrue(repository.findByRole("MANAGER").isEmpty());
+    }
+
+    @Test
+    void theMustChangePasswordFlagIsSavedAndReadBack() {
+        Doctor flagged = new Doctor("U002", "drwho", "x", "Dr Who", "F", "0123456789", "who@example.com", "DOCTOR");
+        flagged.setMustChangePassword(true);
+        repository.addUser(flagged);
+        repository.addUser(new AdminStaff("U003", "admin2", "x", "Admin Two", "M", "0123456780", "a2@example.com", "ADMIN"));
+
+        assertEquals(flagged.toLine(), User.fromLine(flagged.toLine()).toLine());
+        assertTrue(repository.findById("U002").isMustChangePassword());
+        assertFalse(repository.findById("U003").isMustChangePassword());
     }
 
     @Test

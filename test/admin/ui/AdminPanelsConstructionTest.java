@@ -23,7 +23,7 @@ class AdminPanelsConstructionTest {
         SessionManager.setCurrentUser(admin);
 
         List<JPanel> screens = List.of(new UserManagement(admin), new DepartmentManagement(), new WardManagement(),
-                new InsuranceManagement(), new ConsultationRateManagement(), new DoctorDepartmentManagement(),
+                new InsuranceManagement(), new MedicineManagement(), new ConsultationRateManagement(), new DoctorDepartmentManagement(),
                 new DoctorManagerManagement());
 
         for (JPanel screen : screens) {

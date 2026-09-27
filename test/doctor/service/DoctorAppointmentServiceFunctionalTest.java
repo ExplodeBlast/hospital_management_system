@@ -21,6 +21,8 @@ import appointment.model.Appointment;
 import common.constants.FileConstants;
 import common.session.SessionManager;
 import doctor.model.Doctor;
+import notification.model.Notification;
+import notification.service.NotificationService;
 import patient.model.Patient;
 
 class DoctorAppointmentServiceFunctionalTest {
@@ -33,6 +35,7 @@ class DoctorAppointmentServiceFunctionalTest {
         Files.createDirectories(APPOINTMENTS_FILE.getParent());
         Files.deleteIfExists(APPOINTMENTS_FILE);
         Files.deleteIfExists(RATES_FILE);
+        Files.deleteIfExists(Path.of(FileConstants.NOTIFICATIONS_FILE));
         SessionManager.setCurrentUser(new Doctor("U001", "drtan", "x", "Dr Tan", "M",
                 "0123456789", "tan@example.com", "DOCTOR"));
     }
@@ -84,6 +87,20 @@ class DoctorAppointmentServiceFunctionalTest {
         assertEquals("COMPLETED", service.getAppointmentsForDoctor("U001").get(0).getStatus());
         assertEquals("RESCHEDULED", service.getAppointmentsForDoctor("U001").get(1).getStatus());
         assertEquals("BOOKED", Appointment.fromLine(Files.readAllLines(APPOINTMENTS_FILE).get(2)).getStatus());
+    }
+
+    @Test
+    void thePatientIsToldTheirConsultationIsComplete() throws IOException {
+        Files.write(APPOINTMENTS_FILE, List.of("A001|P001|U001|2026-08-12|09:00|BOOKED"));
+
+        service.completeConsultation("U001", service.getAppointmentsForDoctor("U001").get(0));
+
+        assertTrue(new NotificationService().getInbox("U001").isEmpty());
+        SessionManager.setCurrentUser(new Patient("P001", "ali", "x", "Ali", "M", "0123456789", "ali@example.com", "PATIENT"));
+        List<Notification> inbox = new NotificationService().getInbox("P001");
+        assertEquals(1, inbox.size());
+        assertEquals("APPOINTMENT", inbox.get(0).getType());
+        assertEquals("Your consultation with Dr Tan on 2026-08-12 is complete (A001).", inbox.get(0).getMessage());
     }
 
     @Test

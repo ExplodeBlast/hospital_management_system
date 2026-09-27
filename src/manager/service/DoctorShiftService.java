@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import manager.model.DoctorShift;
 import manager.repository.DoctorShiftRepository;
+import notification.service.NotificationService;
 import shared.model.User;
 import shared.repository.UserRepository;
 import shared.service.CreateNewID;
@@ -89,6 +90,7 @@ public class DoctorShiftService {
             throw new IllegalArgumentException("Failed to save shift. Please try again.");
         }
         new AuditService().logActivity(current, "Added shift " + shiftID + " for doctor " + doctorID + " on " + day);
+        new NotificationService().send(doctorID, "SHIFT", "You have a new shift on " + describe(shift) + ".");
         return shift;
     }
 
@@ -114,6 +116,16 @@ public class DoctorShiftService {
             throw new IllegalArgumentException("Shift not found: " + shiftID);
         }
         new AuditService().logActivity(current, "Updated shift " + shiftID);
+
+        NotificationService notifications = new NotificationService();
+        if (doctorID.equals(existing.getDoctorId())) {
+            notifications.send(doctorID, "SHIFT", "Your shift on " + existing.getDay() + " from " + existing.getStartTime()
+                    + " to " + existing.getEndTime() + " has moved to " + describe(updated) + ".");
+        } else {
+            notifications.send(existing.getDoctorId(), "SHIFT",
+                    "Your shift on " + describe(existing) + " was given to another doctor.");
+            notifications.send(doctorID, "SHIFT", "You have a new shift on " + describe(updated) + ".");
+        }
     }
 
     public void deleteShift(String shiftID) {
@@ -128,6 +140,7 @@ public class DoctorShiftService {
             throw new IllegalArgumentException("Shift not found: " + shiftID);
         }
         new AuditService().logActivity(current, "Deleted shift " + shiftID);
+        new NotificationService().send(existing.getDoctorId(), "SHIFT", "Your shift on " + describe(existing) + " was cancelled.");
     }
 
     public int deleteShiftsForDoctor(String doctorID) {
@@ -142,6 +155,10 @@ public class DoctorShiftService {
             new AuditService().logActivity(current, "Deleted " + deleted + " shift(s) of doctor " + doctorID);
         }
         return deleted;
+    }
+
+    private String describe(DoctorShift shift) {
+        return shift.getDay() + " from " + shift.getStartTime() + " to " + shift.getEndTime() + " (" + shift.getShiftId() + ")";
     }
 
     // Checks the values before a shift is saved.

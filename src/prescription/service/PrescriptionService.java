@@ -2,10 +2,13 @@ package prescription.service;
 
 import java.util.List;
 
+import admin.model.Medicine;
+import admin.repository.MedicineRepository;
 import common.constants.FileConstants;
 import common.session.SessionManager;
 import medicalrecord.model.MedicalRecord;
 import medicalrecord.service.MedicalRecordService;
+import notification.service.NotificationService;
 import prescription.model.Prescription;
 import prescription.repository.PrescriptionRepository;
 import shared.model.User;
@@ -16,23 +19,29 @@ import shared.validation.Validator;
 public class PrescriptionService {
     private final PrescriptionRepository repository = new PrescriptionRepository();
     private final MedicalRecordService medicalRecordService = new MedicalRecordService();
+    private final MedicineRepository medicineRepository = new MedicineRepository();
 
     public Prescription createPrescription(String doctorId, String recordId,
-            String medicine, String dosage, String duration, String notes) {
+            String medicineId, String dosage, String duration, String notes) {
         doctorId = requireDoctor(doctorId);
         recordId = required(recordId, "Medical record ID");
-        validatePrescriptionDetails(medicine, dosage, duration);
-        medicine = medicine.trim();
+        validatePrescriptionDetails(medicineId, dosage, duration);
+        Medicine medicine = medicineRepository.findById(medicineId.trim());
+        if (medicine == null) {
+            throw new IllegalArgumentException("Choose a medicine from the medicine list.");
+        }
         dosage = dosage.trim();
         duration = duration.trim();
-        requireOwnership(doctorId, recordId);
+        MedicalRecord record = requireOwnership(doctorId, recordId);
 
         String prescriptionId = CreateNewID.newID(FileConstants.PRESCRIPTIONS_FILE, "PR");
-        Prescription prescription = new Prescription(prescriptionId, recordId,
-                medicine, dosage, duration, notes == null ? "" : notes.trim());
+        Prescription prescription = new Prescription(prescriptionId, recordId, medicine.getName(),
+                dosage, duration, notes == null ? "" : notes.trim(), medicine.getMedicineId());
         if (!repository.save(prescription)) {
             throw new IllegalStateException("Prescription could not be saved.");
         }
+        new NotificationService().send(record.getPatientId(), "PRESCRIPTION", SessionManager.getCurrentUser().getFullName()
+                + " prescribed " + medicine.getName() + ", " + dosage + " for " + duration + " (" + prescriptionId + ").");
         return prescription;
     }
 
@@ -80,7 +89,7 @@ public class PrescriptionService {
         }
     }
 
-    private void requireOwnership(String doctorId, String recordId) {
+    private MedicalRecord requireOwnership(String doctorId, String recordId) {
         MedicalRecord record = medicalRecordService.findById(recordId);
         if (record == null) {
             throw new IllegalArgumentException("Medical record was not found.");
@@ -88,6 +97,7 @@ public class PrescriptionService {
         if (!doctorId.equals(record.getDoctorId())) {
             throw new SecurityException("The medical record belongs to another doctor.");
         }
+        return record;
     }
 
     private String requireDoctor(String doctorId) {

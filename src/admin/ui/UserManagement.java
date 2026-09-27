@@ -1,6 +1,7 @@
 package admin.ui;
 
 import java.awt.BorderLayout;
+import java.awt.Window;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -11,9 +12,11 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 
 import admin.service.UserService;
 import shared.model.User;
+import shared.ui.BaseDashboard;
 import shared.ui.CrudTablePanel;
 import shared.ui.UiHelpers;
 
@@ -44,6 +47,7 @@ public class UserManagement extends JPanel {
             this::editUser,
             this::deleteUser
         );
+        crudTablePanel.addRowButton("Reset Password", this::resetPassword);
         add(crudTablePanel, BorderLayout.CENTER);
     }
 
@@ -96,10 +100,41 @@ public class UserManagement extends JPanel {
                 UiHelpers.error(this, "Invalid Input", e.getMessage());
                 continue;
             }
+            Window window = SwingUtilities.getWindowAncestor(this);
+            if (window instanceof BaseDashboard) {
+                ((BaseDashboard) window).refreshHeader();
+            }
             JOptionPane.showMessageDialog(this, "User details updated successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
             crudTablePanel.refresh();
             break;
         }
+    }
+
+    private void resetPassword(String userId) {
+        int result = JOptionPane.showConfirmDialog(this, "Reset the password of user " + userId + "?",
+                "Reset Password", JOptionPane.YES_NO_OPTION);
+        if (result != JOptionPane.YES_OPTION) return;
+
+        String temporaryPassword;
+        try {
+            temporaryPassword = userService.resetPassword(userId);
+        } catch (IllegalArgumentException | SecurityException e) {
+            UiHelpers.error(this, "Cannot Reset", e.getMessage());
+            return;
+        }
+        if (temporaryPassword == null) {
+            UiHelpers.error(this, "Reset Failed", "Failed to reset the password of user: " + userId);
+            return;
+        }
+
+        JTextField passwordField = new JTextField(temporaryPassword);
+        passwordField.setEditable(false);
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.add(new JLabel("Give this temporary password to " + userId + ":"));
+        panel.add(passwordField);
+        panel.add(new JLabel("They will have to set a new one at their next login."));
+        JOptionPane.showMessageDialog(this, panel, "Password Reset", JOptionPane.INFORMATION_MESSAGE);
     }
 
     public void deleteUser(String[] userIds) {

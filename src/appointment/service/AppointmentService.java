@@ -7,6 +7,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeSet;
 
 import appointment.model.Appointment;
 import appointment.repository.AppointmentRepository;
@@ -14,6 +15,7 @@ import common.constants.FileConstants;
 import common.session.SessionManager;
 import manager.model.DoctorShift;
 import manager.repository.DoctorShiftRepository;
+import notification.service.NotificationService;
 import shared.model.User;
 import shared.repository.UserRepository;
 import shared.service.CreateNewID;
@@ -47,10 +49,12 @@ public class AppointmentService {
         String appointmentId = CreateNewID.newID(FileConstants.APPOINTMENTS_FILE, "APT");
         Appointment appointment = new Appointment(appointmentId, patientId, doctorId, date.trim(), time.trim(), "BOOKED");
 
-        if (appointmentRepository.addAppointment(appointment)) {
-            return appointment;
+        if (!appointmentRepository.addAppointment(appointment)) {
+            return null;
         }
-        return null;
+        new NotificationService().send(doctorId, "APPOINTMENT", current.getFullName() + " booked an appointment on "
+                + appointment.getDate() + " at " + appointment.getTime() + " (" + appointmentId + ").");
+        return appointment;
     }
 
     /**
@@ -88,7 +92,13 @@ public class AppointmentService {
         if (appointment.getStatus().equals("CANCELLED")) {
             throw new IllegalArgumentException("This appointment is already cancelled.");
         }
-        return appointmentRepository.cancelAppointment(appointmentId);
+        if (!appointmentRepository.cancelAppointment(appointmentId)) {
+            return false;
+        }
+        new NotificationService().send(appointment.getDoctorId(), "APPOINTMENT", current.getFullName()
+                + " cancelled the appointment on " + appointment.getDate() + " at " + appointment.getTime()
+                + " (" + appointmentId + ").");
+        return true;
     }
 
     /**
@@ -115,7 +125,13 @@ public class AppointmentService {
         // Date and time have no setters, so save a copy with the new slot under the same ID
         Appointment moved = new Appointment(appointment.getAppointmentId(), appointment.getPatientId(),
                 appointment.getDoctorId(), newDate.trim(), newTime.trim(), "RESCHEDULED");
-        return appointmentRepository.updateAppointment(moved);
+        if (!appointmentRepository.updateAppointment(moved)) {
+            return false;
+        }
+        new NotificationService().send(appointment.getDoctorId(), "APPOINTMENT", current.getFullName()
+                + " moved the appointment on " + appointment.getDate() + " at " + appointment.getTime()
+                + " to " + moved.getDate() + " at " + moved.getTime() + " (" + appointmentId + ").");
+        return true;
     }
 
     public List<DoctorShift> getDoctorShifts(String doctorId, String date) {
@@ -127,6 +143,57 @@ public class AppointmentService {
             }
         }
         return result;
+    }
+
+    /**
+     * Gets the days from today onwards that a doctor has a shift.
+     * @param doctorId The doctor ID.
+     * @return The dates in order, each listed once.
+     */
+    public List<String> getAvailableDates(String doctorId) {
+        SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
+        TreeSet<String> dates = new TreeSet<>();
+        for (DoctorShift shift : shiftRepository.findByDoctorID(doctorId)) {
+            try {
+                if (!LocalDate.parse(shift.getDay()).isBefore(LocalDate.now())) {
+                    dates.add(shift.getDay());
+                }
+            } catch (DateTimeParseException e) {
+                continue;
+            }
+        }
+        return new ArrayList<>(dates);
+    }
+
+    /**
+     * Gets the times the logged-in patient could book with a doctor on a date.
+     * @param doctorId The doctor ID.
+     * @param date The date (format: YYYY-MM-DD).
+     * @return The free slot start times in order.
+     */
+    public List<String> getAvailableTimes(String doctorId, String date) {
+        User current = SessionManager.requireRole("PATIENT");
+        TreeSet<String> times = new TreeSet<>();
+        for (DoctorShift shift : getDoctorShifts(doctorId, date)) {
+            LocalTime slot;
+            LocalTime end;
+            try {
+                slot = LocalTime.parse(shift.getStartTime());
+                end = LocalTime.parse(shift.getEndTime());
+            } catch (DateTimeParseException e) {
+                continue;
+            }
+            while (!slot.plusMinutes(SLOT_MINUTES).isAfter(end) && slot.isBefore(slot.plusMinutes(SLOT_MINUTES))) {
+                try {
+                    checkSlot(null, current.getUserID(), doctorId, date, slot.toString());
+                    times.add(slot.toString());
+                } catch (IllegalArgumentException e) {
+                    // Same check as booking, so a slot that is taken or already past is left out
+                }
+                slot = slot.plusMinutes(SLOT_MINUTES);
+            }
+        }
+        return new ArrayList<>(times);
     }
 
     /**

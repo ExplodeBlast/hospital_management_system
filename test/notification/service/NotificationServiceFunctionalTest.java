@@ -120,4 +120,21 @@ class NotificationServiceFunctionalTest {
         logIn("U003");
         assertThrows(SecurityException.class, () -> notificationService.markAsRead(forFour));
     }
+
+    @Test
+    void unreadCountDropsWhenOneIsReadAndStaysPrivate() {
+        logIn("U001");
+        NotificationService notificationService = new NotificationService();
+        notificationService.send("U001", "SYSTEM", "First.");
+        notificationService.send("U001", "SYSTEM", "Second.");
+        notificationService.send("U002", "SYSTEM", "For user two.");
+
+        assertEquals(2, notificationService.countUnread("U001"));
+        notificationService.markAsRead(notificationService.getInbox("U001").get(0));
+        assertEquals(1, notificationService.countUnread("U001"));
+        assertThrows(SecurityException.class, () -> notificationService.countUnread("U002"));
+
+        logIn("U002");
+        assertEquals(1, notificationService.countUnread("U002"));
+    }
 }

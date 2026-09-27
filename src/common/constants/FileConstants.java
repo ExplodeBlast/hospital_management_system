@@ -25,6 +25,7 @@ public class FileConstants {
     public static final String DOCTOR_SHIFTS_FILE = "data/doctor_shifts.txt";
     public static final String CONSULTATION_RATES_FILE = "data/consultation_rates.txt";
     public static final String INSURANCE_FILE = "data/insurance.txt";
+    public static final String MEDICINES_FILE = "data/medicines.txt";
     public static final String NOTIFICATIONS_FILE = "data/notifications.txt";
     public static final String ACTIVITY_LOG_FILE = "data/activity_log.txt";
     public static final String DOCTOR_MANAGERS_FILE = "data/doctor_managers.txt";
@@ -34,7 +35,7 @@ public class FileConstants {
         USERS_FILE, APPOINTMENTS_FILE, MEDICAL_RECORDS_FILE,
         PRESCRIPTIONS_FILE, DEPARTMENTS_FILE, WARDS_FILE, FACILITIES_FILE,
         FEEDBACK_FILE, BILLING_FILE, DOCTOR_SHIFTS_FILE,
-        CONSULTATION_RATES_FILE, INSURANCE_FILE,
+        CONSULTATION_RATES_FILE, INSURANCE_FILE, MEDICINES_FILE,
         NOTIFICATIONS_FILE, ACTIVITY_LOG_FILE, DOCTOR_MANAGERS_FILE,
         ID_COUNTERS_FILE
     };

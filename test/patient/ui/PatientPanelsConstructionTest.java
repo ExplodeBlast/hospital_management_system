@@ -16,7 +16,6 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JTable;
-import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 
 import org.junit.jupiter.api.AfterEach;
@@ -82,10 +81,14 @@ class PatientPanelsConstructionTest {
     }
 
     @Test
-    void bookingPanelPicksUpNewDoctorsAndShowsTheirShifts() throws Exception {
+    void bookingPanelPicksUpNewDoctorsAndOffersTheirFreeSlots() throws Exception {
         BookAppointmentPanel panel = new BookAppointmentPanel(null, ali);
         JComboBox<?> doctors = (JComboBox<?>) value(panel, "doctorCombo");
+        JComboBox<?> dates = (JComboBox<?>) value(panel, "dateCombo");
+        JComboBox<?> times = (JComboBox<?>) value(panel, "timeCombo");
         assertEquals(0, doctors.getItemCount());
+        assertEquals("No available dates", dates.getSelectedItem());
+        assertFalse(dates.isEnabled());
 
         String day = LocalDate.now().plusDays(3).toString();
         users.addUser(new Doctor("U001", "tan", "x", "Dr Tan", "M", "0123456789", "tan@h.com", "DOCTOR"));
@@ -93,8 +96,9 @@ class PatientPanelsConstructionTest {
         shown(panel);
         assertEquals(1, doctors.getItemCount());
 
-        ((JTextField) value(panel, "dateField")).setText(day);
-        assertEquals("09:00 - 17:00 (each appointment is 30 minutes)", ((JLabel) value(panel, "shiftLabel")).getText());
+        assertEquals(day, dates.getSelectedItem());
+        assertEquals("09:00", times.getItemAt(0));
+        assertEquals("16:30", times.getItemAt(times.getItemCount() - 1));
     }
 
     @Test
@@ -115,16 +119,18 @@ class PatientPanelsConstructionTest {
     @Test
     void billsPanelShowsOnlyThePatientsBillsWithATotal() throws Exception {
         BillingRepository bills = new BillingRepository();
-        bills.add(new Billing("B001", "P001", 100.0, 40.0, 60.0, "U001"));
-        bills.add(new Billing("B002", "P002", 80.0, 0.0, 80.0, "U001"));
-        bills.add(new Billing("B003", "P001", 50.0, 0.0, 50.0, "U001"));
+        bills.add(new Billing("B001", "P001", 100.0, 40.0, 80.0, "U001", 20.0, "APT001"));
+        bills.add(new Billing("B002", "P002", 80.0, 0.0, 80.0, "U001", 0.0, "APT002"));
+        bills.add(new Billing("B003", "P001", 50.0, 0.0, 50.0, "U001", 0.0, ""));
 
         ViewBillsPanel panel = new ViewBillsPanel(null);
 
-        assertEquals("Total payable: RM 110.00", ((JLabel) value(panel, "totalLabel")).getText());
+        assertEquals("Total payable: RM 130.00", ((JLabel) value(panel, "totalLabel")).getText());
         DefaultTableModel model = (DefaultTableModel) value(panel, "tableModel");
         assertEquals(2, model.getRowCount());
         assertEquals("B001", model.getValueAt(0, 0));
+        assertEquals("APT001", model.getValueAt(0, 1));
+        assertEquals("RM 20.00", model.getValueAt(0, model.findColumn("Medicines")));
     }
 
     private static void shown(JComponent panel) {

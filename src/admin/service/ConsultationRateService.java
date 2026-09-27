@@ -9,6 +9,7 @@ import admin.model.ConsultationRate;
 import admin.repository.ConsultationRateRepository;
 import audit.service.AuditService;
 import common.session.SessionManager;
+import notification.service.NotificationService;
 import shared.model.User;
 import shared.repository.UserRepository;
 import shared.validation.Validator;
@@ -58,6 +59,8 @@ public class ConsultationRateService {
         boolean saved = rateRepository.add(new ConsultationRate(doctorId, amount));
         if (saved) {
             new AuditService().logActivity(admin, "Set consultation rate of " + doctorId + " to " + amount + ".");
+            new NotificationService().send(doctorId, "BILLING",
+                    "Your consultation rate has been set to RM " + String.format("%.2f", amount) + ".");
         }
         return saved;
     }
@@ -77,6 +80,8 @@ public class ConsultationRateService {
         boolean saved = rateRepository.update(rate);
         if (saved) {
             new AuditService().logActivity(admin, "Changed consultation rate of " + doctorId + " to " + amount + ".");
+            new NotificationService().send(doctorId, "BILLING",
+                    "Your consultation rate has changed to RM " + String.format("%.2f", amount) + ".");
         }
         return saved;
     }

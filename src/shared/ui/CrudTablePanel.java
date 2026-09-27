@@ -24,6 +24,7 @@ public class CrudTablePanel extends JPanel {
     private final JTable table;
     private final Supplier<List<Object[]>> rowLoader;
     private final Consumer<String[]> onDelete;
+    private final JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT));
 
     public CrudTablePanel(String[] columns, Supplier<List<Object[]>> rowLoader,
                            Runnable onAdd, Consumer<String> onEdit, Consumer<String[]> onDelete) {
@@ -35,7 +36,6 @@ public class CrudTablePanel extends JPanel {
 
         setLayout(new BorderLayout());
 
-        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT));
         JButton addButton = new JButton("Add");
         addButton.addActionListener(e -> onAdd.run());
         toolbar.add(addButton);
@@ -61,6 +61,19 @@ public class CrudTablePanel extends JPanel {
         });
 
         refresh();
+    }
+
+    /**
+     * Adds a toolbar button that, like Edit, acts on the one selected row.
+     * @param label The button's text.
+     * @param onClick Called with the selected row's ID.
+     */
+    public void addRowButton(String label, Consumer<String> onClick) {
+        JButton button = new JButton(label);
+        button.setEnabled(false);
+        button.addActionListener(e -> onClick.accept(selectedId()));
+        table.getSelectionModel().addListSelectionListener(e -> button.setEnabled(table.getSelectedRows().length == 1));
+        toolbar.add(button);
     }
 
     private String selectedId() {

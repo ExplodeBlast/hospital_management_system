@@ -2,6 +2,7 @@ package prescription.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -12,6 +13,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import admin.model.Medicine;
+import admin.repository.MedicineRepository;
 import appointment.model.Appointment;
 import appointment.repository.AppointmentRepository;
 import common.constants.FileConstants;
@@ -19,6 +22,8 @@ import common.session.SessionManager;
 import doctor.model.Doctor;
 import medicalrecord.model.MedicalRecord;
 import medicalrecord.service.MedicalRecordService;
+import notification.model.Notification;
+import notification.service.NotificationService;
 import patient.model.Patient;
 import prescription.model.Prescription;
 import shared.model.User;
@@ -40,6 +45,12 @@ class PrescriptionServiceFunctionalTest {
         Files.createDirectories(recordsFile.getParent());
         Files.deleteIfExists(recordsFile);
         Files.deleteIfExists(prescriptionsFile);
+        Files.deleteIfExists(Path.of(FileConstants.MEDICINES_FILE));
+        MedicineRepository medicines = new MedicineRepository();
+        medicines.addMedicine(new Medicine("M001", "Paracetamol 500mg", 5.5));
+        medicines.addMedicine(new Medicine("M002", "Cetirizine 10mg", 9.5));
+        medicines.addMedicine(new Medicine("M003", "Cough syrup", 7.0));
+        Files.deleteIfExists(Path.of(FileConstants.NOTIFICATIONS_FILE));
         Files.deleteIfExists(Path.of(FileConstants.USERS_FILE));
         UserRepository users = new UserRepository();
         for (User user : List.of(doctor, otherDoctor, patient, otherPatient)) {
@@ -64,10 +75,50 @@ class PrescriptionServiceFunctionalTest {
         MedicalRecord record = newRecord("P001");
 
         Prescription saved = prescriptions.createPrescription("U001", record.getRecordId(),
-                "Paracetamol", "500 mg twice daily", "5 days", "After food");
+                "M001", "500 mg twice daily", "5 days", "After food");
 
         assertEquals("PR001", saved.getPrescriptionId());
-        assertEquals(1, prescriptions.getPrescriptionsForRecord("U001", record.getRecordId()).size());
+        List<Prescription> stored = prescriptions.getPrescriptionsForRecord("U001", record.getRecordId());
+        assertEquals(1, stored.size());
+        assertEquals("M001", stored.get(0).getMedicineId());
+        assertEquals("Paracetamol 500mg", stored.get(0).getMedicine(), "The name is copied from the medicine list");
+    }
+
+    @Test
+    void onlyAMedicineFromTheListCanBePrescribed() {
+        MedicalRecord record = newRecord("P001");
+
+        assertThrows(IllegalArgumentException.class, () -> prescriptions.createPrescription(
+                "U001", record.getRecordId(), "M999", "500 mg", "5 days", ""));
+        assertThrows(IllegalArgumentException.class, () -> prescriptions.createPrescription(
+                "U001", record.getRecordId(), "Paracetamol 500mg", "500 mg", "5 days", ""),
+                "A typed name is not a medicine ID");
+        assertEquals(0, prescriptions.getPrescriptionsForRecord("U001", record.getRecordId()).size());
+    }
+
+    @Test
+    void aPrescriptionSurvivesARoundTripThroughItsLine() {
+        Prescription prescription = new Prescription("PR001", "MR001", "Paracetamol 500mg", "1 tablet", "3 days", "", "M001");
+
+        Prescription loaded = Prescription.fromLine(prescription.toLine());
+
+        assertEquals("PR001|MR001|Paracetamol 500mg|1 tablet|3 days||M001", prescription.toLine());
+        assertEquals("M001", loaded.getMedicineId());
+        assertEquals("Paracetamol 500mg", loaded.getMedicine());
+    }
+
+    @Test
+    void thePatientIsToldAboutANewPrescription() {
+        MedicalRecord record = newRecord("P001");
+
+        prescriptions.createPrescription("U001", record.getRecordId(), "M001", "500 mg", "5 days", "");
+
+        assertTrue(new NotificationService().getInbox("U001").isEmpty());
+        SessionManager.setCurrentUser(patient);
+        List<Notification> inbox = new NotificationService().getInbox("P001");
+        assertEquals(1, inbox.size());
+        assertEquals("PRESCRIPTION", inbox.get(0).getType());
+        assertEquals("Dr Tan prescribed Paracetamol 500mg, 500 mg for 5 days (PR001).", inbox.get(0).getMessage());
     }
 
     @Test
@@ -78,7 +129,7 @@ class PrescriptionServiceFunctionalTest {
         SessionManager.setCurrentUser(doctor);
 
         assertThrows(SecurityException.class, () -> prescriptions.createPrescription(
-                "U001", record.getRecordId(), "Paracetamol", "500 mg", "5 days", ""));
+                "U001", record.getRecordId(), "M001", "500 mg", "5 days", ""));
         assertThrows(SecurityException.class, () ->
                 prescriptions.getPrescriptionsForRecord("U001", record.getRecordId()));
     }
@@ -88,11 +139,11 @@ class PrescriptionServiceFunctionalTest {
         MedicalRecord record = newRecord("P001");
 
         assertThrows(SecurityException.class, () -> prescriptions.createPrescription(
-                "U002", record.getRecordId(), "Paracetamol", "500 mg", "5 days", ""));
+                "U002", record.getRecordId(), "M001", "500 mg", "5 days", ""));
 
         SessionManager.setCurrentUser(patient);
         assertThrows(SecurityException.class, () -> prescriptions.createPrescription(
-                "U001", record.getRecordId(), "Paracetamol", "500 mg", "5 days", ""));
+                "U001", record.getRecordId(), "M001", "500 mg", "5 days", ""));
     }
 
     @Test
@@ -102,11 +153,11 @@ class PrescriptionServiceFunctionalTest {
         assertThrows(IllegalArgumentException.class, () -> prescriptions.createPrescription(
                 "U001", record.getRecordId(), "", "500 mg", "5 days", ""));
         assertThrows(IllegalArgumentException.class, () -> prescriptions.createPrescription(
-                "U001", record.getRecordId(), "Paracetamol", "", "5 days", ""));
+                "U001", record.getRecordId(), "M001", "", "5 days", ""));
         assertThrows(IllegalArgumentException.class, () -> prescriptions.createPrescription(
-                "U001", record.getRecordId(), "Paracetamol", "500 mg", "", ""));
+                "U001", record.getRecordId(), "M001", "500 mg", "", ""));
         assertThrows(IllegalArgumentException.class, () ->
-                prescriptions.validatePrescriptionDetails("Paracetamol", " ", "5 days"));
+                prescriptions.validatePrescriptionDetails("M001", " ", "5 days"));
     }
 
     @Test
@@ -121,9 +172,9 @@ class PrescriptionServiceFunctionalTest {
     void severalMedicinesCanBePrescribedAndRolledBackForOneRecord() {
         MedicalRecord record = newRecord("P001");
         Prescription first = prescriptions.createPrescription("U001", record.getRecordId(),
-                "Paracetamol", "500 mg", "5 days", "");
+                "M001", "500 mg", "5 days", "");
         Prescription second = prescriptions.createPrescription("U001", record.getRecordId(),
-                "Cetirizine", "10 mg nightly", "7 days", "May cause drowsiness");
+                "M002", "10 mg nightly", "7 days", "May cause drowsiness");
         records.linkPrescriptions("U001", record, List.of(first.getPrescriptionId(), second.getPrescriptionId()));
 
         assertEquals(2, prescriptions.getPrescriptionsForRecord("U001", record.getRecordId()).size());
@@ -140,8 +191,8 @@ class PrescriptionServiceFunctionalTest {
     void patientReadsOnlyPrescriptionsFromTheirOwnRecords() {
         MedicalRecord own = newRecord("P001");
         MedicalRecord other = newRecord("P002");
-        prescriptions.createPrescription("U001", own.getRecordId(), "Paracetamol", "500 mg", "5 days", "");
-        prescriptions.createPrescription("U001", other.getRecordId(), "Cough syrup", "10 ml", "3 days", "");
+        prescriptions.createPrescription("U001", own.getRecordId(), "M001", "500 mg", "5 days", "");
+        prescriptions.createPrescription("U001", other.getRecordId(), "M003", "10 ml", "3 days", "");
 
         SessionManager.setCurrentUser(patient);
         assertEquals(1, prescriptions.getPrescriptionsForPatient("P001", own).size());
@@ -156,7 +207,7 @@ class PrescriptionServiceFunctionalTest {
     void doctorCanRemoveANewPrescriptionWhenTheConsultationCannotFinish() {
         MedicalRecord record = newRecord("P001");
         Prescription saved = prescriptions.createPrescription("U001", record.getRecordId(),
-                "Paracetamol", "500 mg", "5 days", "");
+                "M001", "500 mg", "5 days", "");
 
         prescriptions.deletePrescription("U001", saved);
 

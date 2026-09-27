@@ -21,6 +21,8 @@ import admin.repository.DoctorManagerRepository;
 import common.constants.FileConstants;
 import common.session.SessionManager;
 import manager.model.DoctorShift;
+import notification.model.Notification;
+import notification.service.NotificationService;
 import shared.model.User;
 import shared.repository.UserRepository;
 
@@ -39,7 +41,7 @@ class DoctorShiftServiceFunctionalTest {
         Path usersFile = Path.of(FileConstants.USERS_FILE);
         Files.createDirectories(usersFile.getParent());
         for (String file : new String[]{FileConstants.USERS_FILE, FileConstants.DOCTOR_SHIFTS_FILE,
-                FileConstants.DOCTOR_MANAGERS_FILE}) {
+                FileConstants.DOCTOR_MANAGERS_FILE, FileConstants.NOTIFICATIONS_FILE}) {
             Files.deleteIfExists(Path.of(file));
         }
         users.addUser(user("U001", "Dr Tan", "DOCTOR"));
@@ -74,6 +76,35 @@ class DoctorShiftServiceFunctionalTest {
 
         assertEquals("SH001", shift.getShiftId());
         assertEquals(1, shifts.getAllShifts().size());
+    }
+
+    @Test
+    void doctorsAreToldWhenTheirShiftsAreAddedChangedOrRemoved() {
+        String nextDay = LocalDate.now().plusDays(2).toString();
+        users.addUser(user("U003", "Dr Wong", "DOCTOR"));
+        assignments.add(new DoctorManagerAssignment("U003", "U010"));
+
+        DoctorShift shift = shifts.createShift("U001", tomorrow, "09:00", "12:00");
+        shifts.updateShift(shift.getShiftId(), "U001", nextDay, "10:00", "13:00");
+        shifts.updateShift(shift.getShiftId(), "U003", nextDay, "10:00", "13:00");
+        shifts.deleteShift(shift.getShiftId());
+
+        assertTrue(new NotificationService().getInbox("U010").isEmpty());
+        SessionManager.setCurrentUser(user("U001", "Dr Tan", "DOCTOR"));
+        List<Notification> tan = new NotificationService().getInbox("U001");
+        assertEquals(3, tan.size());
+        assertEquals("SHIFT", tan.get(0).getType());
+        assertEquals("You have a new shift on " + tomorrow + " from 09:00 to 12:00 (SH001).", tan.get(0).getMessage());
+        assertEquals("Your shift on " + tomorrow + " from 09:00 to 12:00 has moved to " + nextDay
+                + " from 10:00 to 13:00 (SH001).", tan.get(1).getMessage());
+        assertEquals("Your shift on " + nextDay + " from 10:00 to 13:00 (SH001) was given to another doctor.",
+                tan.get(2).getMessage());
+
+        SessionManager.setCurrentUser(user("U003", "Dr Wong", "DOCTOR"));
+        List<Notification> wong = new NotificationService().getInbox("U003");
+        assertEquals(2, wong.size());
+        assertEquals("You have a new shift on " + nextDay + " from 10:00 to 13:00 (SH001).", wong.get(0).getMessage());
+        assertEquals("Your shift on " + nextDay + " from 10:00 to 13:00 (SH001) was cancelled.", wong.get(1).getMessage());
     }
 
     @Test

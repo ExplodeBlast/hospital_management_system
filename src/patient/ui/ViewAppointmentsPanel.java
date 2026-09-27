@@ -159,11 +159,24 @@ public class ViewAppointmentsPanel extends JPanel {
         }
 
         String appointmentId = (String) tableModel.getValueAt(selectedRow, 0);
+        String doctorId = (String) tableModel.getValueAt(selectedRow, 1);
 
-        String newDate = JOptionPane.showInputDialog(this, "New date (YYYY-MM-DD):", tableModel.getValueAt(selectedRow, 2));
+        List<String> dates = appointmentService.getAvailableDates(doctorId);
+        if (dates.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "This doctor has no upcoming shifts.", "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        String newDate = (String) JOptionPane.showInputDialog(this, "New date:", "Reschedule",
+                JOptionPane.QUESTION_MESSAGE, null, dates.toArray(), dates.get(0));
         if (newDate == null) return; // user pressed Cancel
 
-        String newTime = JOptionPane.showInputDialog(this, "New time (HH:MM):", tableModel.getValueAt(selectedRow, 3));
+        List<String> times = appointmentService.getAvailableTimes(doctorId, newDate);
+        if (times.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "There are no free times on " + newDate + ".", "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        String newTime = (String) JOptionPane.showInputDialog(this, "New time:", "Reschedule",
+                JOptionPane.QUESTION_MESSAGE, null, times.toArray(), times.get(0));
         if (newTime == null) return;
 
         try {

@@ -42,12 +42,14 @@ public class ReportService {
 
         List<Billing> billings = billingRepository.getAll();
 
+        double totalMedicineCost = 0.0;
         double totalRevenue = 0.0;
         double totalInsurancePaid = 0.0;
         double totalPatientPaid = 0.0;
 
         for (Billing billing : billings) {
-            totalRevenue += billing.getConsultFee();
+            totalMedicineCost += billing.getMedicineCost();
+            totalRevenue += billing.getConsultFee() + billing.getMedicineCost();
             totalInsurancePaid += billing.getInsuranceDeduction();
             totalPatientPaid += billing.getFinalAmount();
         }
@@ -83,6 +85,7 @@ public class ReportService {
                 totalDoctorShifts,
                 averageOf(ratedDoctorFeedback),
                 billings.size(),
+                totalMedicineCost,
                 totalRevenue,
                 totalInsurancePaid,
                 totalPatientPaid

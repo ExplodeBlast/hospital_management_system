@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +19,8 @@ import common.constants.FileConstants;
 import common.session.SessionManager;
 import doctor.model.Doctor;
 import medicalrecord.model.MedicalManager;
+import notification.model.Notification;
+import notification.service.NotificationService;
 import shared.repository.UserRepository;
 
 class DoctorManagerServiceFunctionalTest {
@@ -31,6 +34,7 @@ class DoctorManagerServiceFunctionalTest {
         Files.createDirectories(Path.of(FileConstants.USERS_FILE).getParent());
         Files.deleteIfExists(Path.of(FileConstants.USERS_FILE));
         Files.deleteIfExists(Path.of(FileConstants.DOCTOR_MANAGERS_FILE));
+        Files.deleteIfExists(Path.of(FileConstants.NOTIFICATIONS_FILE));
         UserRepository users = new UserRepository();
         users.addUser(admin);
         users.addUser(new Doctor("U002", "drtan", "x", "Dr Tan", "M", "0123456789", "tan@example.com", "DOCTOR"));
@@ -51,6 +55,31 @@ class DoctorManagerServiceFunctionalTest {
 
         assertTrue(service.unassignManager("U002"));
         assertNull(service.getManagerIdForDoctor("U002"));
+    }
+
+    @Test
+    void theDoctorAndBothManagersAreToldAboutAssignmentChanges() {
+        service.assignManager("U002", "U010");
+        service.reassignManager("U002", "U011");
+        service.unassignManager("U002");
+
+        assertTrue(new NotificationService().getInbox("U001").isEmpty());
+        assertEquals(List.of("Manager A is now your manager.", "Manager B is now your manager.",
+                "Manager B is no longer your manager."), messagesFor("U002"));
+        assertEquals(List.of("Dr Tan (U002) has been assigned to you.", "Dr Tan (U002) is no longer assigned to you."),
+                messagesFor("U010"));
+        assertEquals(List.of("Dr Tan (U002) has been assigned to you.", "Dr Tan (U002) is no longer assigned to you."),
+                messagesFor("U011"));
+    }
+
+    private List<String> messagesFor(String userId) {
+        SessionManager.setCurrentUser(new UserRepository().findById(userId));
+        List<String> messages = new ArrayList<>();
+        for (Notification n : new NotificationService().getInbox(userId)) {
+            assertEquals("ASSIGNMENT", n.getType());
+            messages.add(n.getMessage());
+        }
+        return messages;
     }
 
     @Test

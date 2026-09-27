@@ -22,6 +22,7 @@ public abstract class User {
     private String phone;
     private String email;
     private String role;
+    private boolean mustChangePassword;
 
     public static final String[] ROLES = {"DOCTOR", "PATIENT", "ADMIN", "MANAGER"};
     public static final String[] GENDERS = {"M", "F"};
@@ -106,6 +107,14 @@ public abstract class User {
         return role;
     }
 
+    public boolean isMustChangePassword() {
+        return mustChangePassword;
+    }
+
+    public void setMustChangePassword(boolean mustChangePassword) {
+        this.mustChangePassword = mustChangePassword;
+    }
+
     private static final ColumnValidator[] COLUMNS = {
         ColumnType.TEXT,                                              // userID
         ColumnType.TEXT,                                              // username
@@ -114,7 +123,8 @@ public abstract class User {
         ColumnValidator.oneOf(User.GENDERS),                          // gender
         ColumnType.PHONE,                                             // phone
         ColumnType.EMAIL,                                             // email
-        ColumnValidator.oneOf(User.ROLES)                             // role
+        ColumnValidator.oneOf(User.ROLES),                            // role
+        ColumnType.BOOLEAN                                            // mustChangePassword
     };
 
     public static ColumnValidator[] getColumns() {
@@ -124,17 +134,21 @@ public abstract class User {
     /**
      * Factory method to create a User object from a line of text.
      * The line is expected to be in the format:
-     * userID|username|password|fullName|gender|phone|email|role
+     * userID|username|password|fullName|gender|phone|email|role|mustChangePassword
      *
      * @param line the line of text representing a user
      * @return a User subclass matching the role field, or null if the line does
-     *         not have exactly 8 fields or the role is unrecognized
+     *         not have exactly 9 fields or the role is unrecognized
      */
     public static User fromLine (String line) {
         String[] f = FileManager.splitLine(line, COLUMNS.length);
         if (f == null) return null;
 
-        return create(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
+        User user = create(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
+        if (user != null) {
+            user.setMustChangePassword(Boolean.parseBoolean(f[8]));
+        }
+        return user;
     }
 
     public static User create(String userID, String username, String password, String fullName, String gender, String phone, String email, String role) {
@@ -156,11 +170,12 @@ public abstract class User {
     /**
      * Converts the User object into a line of text suitable for saving to a file.
      * The format is:
-     * userID|username|password|fullName|gender|phone|email|role
+     * userID|username|password|fullName|gender|phone|email|role|mustChangePassword
      * @return the line of text representing the user
      */
     public String toLine () {
-        return FileManager.joinLine(userID, username, password, fullName, gender, phone, email, role);
+        return FileManager.joinLine(userID, username, password, fullName, gender, phone, email, role,
+                String.valueOf(mustChangePassword));
     }
 
     /**

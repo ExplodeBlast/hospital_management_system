@@ -8,6 +8,7 @@ import admin.repository.ConsultationRateRepository;
 import appointment.model.Appointment;
 import common.session.SessionManager;
 import doctor.repository.DoctorAppointmentRepository;
+import notification.service.NotificationService;
 import shared.model.User;
 
 /** Applies Doctor-specific rules to appointment access and consultation completion. */
@@ -44,6 +45,9 @@ public class DoctorAppointmentService {
             throw new IllegalStateException("Appointment could not be marked as completed.");
         }
         appointment.setStatus("COMPLETED");
+        new NotificationService().send(appointment.getPatientId(), "APPOINTMENT", "Your consultation with "
+                + SessionManager.getCurrentUser().getFullName() + " on " + appointment.getDate()
+                + " is complete (" + appointment.getAppointmentId() + ").");
     }
 
     public void validateConsultationAppointment(String doctorId, Appointment appointment) {

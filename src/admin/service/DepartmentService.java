@@ -10,6 +10,7 @@ import admin.repository.DepartmentRepository;
 import audit.service.AuditService;
 import common.constants.FileConstants;
 import common.session.SessionManager;
+import notification.service.NotificationService;
 import shared.model.User;
 import shared.repository.UserRepository;
 import shared.service.CreateNewID;
@@ -125,6 +126,8 @@ public class DepartmentService {
         boolean saved = departmentRepository.updateDepartment(department);
         if (saved) {
             new AuditService().logActivity(admin, "Assigned doctor " + doctorId + " to department " + departmentId + ".");
+            new NotificationService().send(doctorId, "ASSIGNMENT",
+                    "You have been assigned to the " + department.getName() + " department.");
         }
         return saved;
     }
@@ -157,16 +160,23 @@ public class DepartmentService {
             return false;
         }
         new AuditService().logActivity(admin, "Moved doctor " + doctorId + " to department " + newDepartmentId + ".");
+        new NotificationService().send(doctorId, "ASSIGNMENT",
+                "You have been moved from " + current.getName() + " to " + target.getName() + ".");
         return true;
     }
 
     public boolean unassignDoctors(String[] doctorIds) {
         User admin = SessionManager.requireRole("ADMIN");
         for (String doctorId : doctorIds) {
+            Department department = findDepartmentOf(doctorId);
             if (!removeDoctor(doctorId)) {
                 return false;
             }
             new AuditService().logActivity(admin, "Removed doctor " + doctorId + " from their department.");
+            if (department != null) {
+                new NotificationService().send(doctorId, "ASSIGNMENT",
+                        "You have been removed from the " + department.getName() + " department.");
+            }
         }
         return true;
     }

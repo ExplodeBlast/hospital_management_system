@@ -396,8 +396,8 @@ public class ManagerDashboard extends BaseDashboard {
         panel.add(top, BorderLayout.NORTH);
 
         DefaultTableModel revenueModel = createReportTableModel("Item", "Amount");
-        DefaultTableModel billsModel = createReportTableModel("Bill ID", "Patient ID", "Consultation Fee",
-                "Paid by Insurance", "Paid by Patient");
+        DefaultTableModel billsModel = createReportTableModel("Bill ID", "Appointment", "Patient ID", "Consultation Fee",
+                "Medicines", "Paid by Insurance", "Paid by Patient");
 
         JPanel revenuePanel = new JPanel();
         revenuePanel.setLayout(new BoxLayout(revenuePanel, BoxLayout.Y_AXIS));
@@ -417,12 +417,15 @@ public class ManagerDashboard extends BaseDashboard {
             try {
                 List<Billing> bills = billingService.getAllBillings();
                 revenueModel.addRow(new Object[]{"Total Bills", bills.size()});
-                revenueModel.addRow(new Object[]{"Revenue (consultation fees billed)", money(billingService.getTotalRevenue())});
+                revenueModel.addRow(new Object[]{"Consultation fees billed", money(billingService.getTotalConsultationFees())});
+                revenueModel.addRow(new Object[]{"Medicines billed", money(billingService.getTotalMedicineCost())});
+                revenueModel.addRow(new Object[]{"Revenue (fees and medicines billed)", money(billingService.getTotalRevenue())});
                 revenueModel.addRow(new Object[]{"  Paid by insurance", money(billingService.getTotalInsuranceDeduction())});
                 revenueModel.addRow(new Object[]{"  Paid by patients", money(billingService.getTotalPatientPaid())});
 
                 for (Billing bill : bills) {
-                    billsModel.addRow(new Object[]{bill.getBillId(), bill.getPatientId(), money(bill.getConsultFee()),
+                    billsModel.addRow(new Object[]{bill.getBillId(), bill.getAppointmentId(), bill.getPatientId(),
+                            money(bill.getConsultFee()), money(bill.getMedicineCost()),
                             money(bill.getInsuranceDeduction()), money(bill.getFinalAmount())});
                 }
                 message.setText(" ");
@@ -484,7 +487,8 @@ public class ManagerDashboard extends BaseDashboard {
                 summaryModel.addRow(new Object[]{"Total Doctor Shifts", report.getTotalDoctorShifts()});
                 summaryModel.addRow(new Object[]{"Average Doctor Rating", String.format("%.1f / 5", report.getAverageDoctorRating())});
                 summaryModel.addRow(new Object[]{"Total Bills", report.getTotalBills()});
-                summaryModel.addRow(new Object[]{"Revenue (consultation fees billed)", money(report.getTotalRevenue())});
+                summaryModel.addRow(new Object[]{"Medicines billed", money(report.getTotalMedicineCost())});
+                summaryModel.addRow(new Object[]{"Revenue (fees and medicines billed)", money(report.getTotalRevenue())});
                 summaryModel.addRow(new Object[]{"  Paid by insurance", money(report.getTotalInsurancePaid())});
                 summaryModel.addRow(new Object[]{"  Paid by patients", money(report.getTotalPatientPaid())});
 

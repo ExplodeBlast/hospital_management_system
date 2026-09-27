@@ -3,16 +3,12 @@ package patient.ui;
 import javax.swing.JPanel;
 import javax.swing.JLabel;
 import javax.swing.JComboBox;
-import javax.swing.JTextField;
 import javax.swing.JButton;
 import javax.swing.BorderFactory;
 import javax.swing.JOptionPane;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 
 import appointment.model.Appointment;
 import appointment.service.AppointmentService;
-import manager.model.DoctorShift;
 import patient.model.Patient;
 import patient.service.PatientService;
 import shared.model.User;
@@ -21,6 +17,7 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.util.ArrayList;
 import java.util.List;
 import javax.swing.Box;
 import shared.ui.Forms;
@@ -36,9 +33,8 @@ public class BookAppointmentPanel extends JPanel {
     private final PatientService patientService = new PatientService();
 
     private JComboBox<String> doctorCombo;
-    private JTextField dateField;
-    private JTextField timeField;
-    private JLabel shiftLabel;
+    private JComboBox<String> dateCombo;
+    private JComboBox<String> timeCombo;
 
     public BookAppointmentPanel(PatientDashboard dashboard, Patient patient) {
         this.dashboard = dashboard;
@@ -50,17 +46,12 @@ public class BookAppointmentPanel extends JPanel {
         JLabel titleLabel = new JLabel("Book an Appointment");
 
         doctorCombo = new JComboBox<>();
-        dateField = new JTextField();
-        timeField = new JTextField();
-        shiftLabel = new JLabel(" ");
+        dateCombo = new JComboBox<>();
+        timeCombo = new JComboBox<>();
         loadDoctors();
 
-        doctorCombo.addActionListener(e -> showShifts());
-        dateField.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) { showShifts(); }
-            public void removeUpdate(DocumentEvent e) { showShifts(); }
-            public void changedUpdate(DocumentEvent e) { showShifts(); }
-        });
+        doctorCombo.addActionListener(e -> loadDates());
+        dateCombo.addActionListener(e -> loadTimes());
 
         JButton bookButton = new JButton("Book Appointment");
         bookButton.addActionListener(e -> bookAppointment());
@@ -76,9 +67,8 @@ public class BookAppointmentPanel extends JPanel {
         top.add(titleLabel, BorderLayout.NORTH);
         top.add(Forms.stack(
                 Forms.row("Select Doctor:", doctorCombo),
-                Forms.row("Date (YYYY-MM-DD):", dateField),
-                Forms.row("Doctor's shifts:", shiftLabel),
-                Forms.row("Time (HH:MM):", timeField),
+                Forms.row("Date:", dateCombo),
+                Forms.row("Time (" + AppointmentService.SLOT_MINUTES + " minutes):", timeCombo),
                 buttons), BorderLayout.CENTER);
         add(top, BorderLayout.NORTH);
 
@@ -99,7 +89,7 @@ public class BookAppointmentPanel extends JPanel {
         if (selected != null) {
             doctorCombo.setSelectedItem(selected);
         }
-        showShifts();
+        loadDates();
     }
 
     private String selectedDoctorId() {
@@ -107,32 +97,49 @@ public class BookAppointmentPanel extends JPanel {
         return doctorSelection == null ? null : doctorSelection.split(" - ")[0];
     }
 
-    private void showShifts() {
+    private void loadDates() {
         String doctorId = selectedDoctorId();
-        String date = dateField.getText().trim();
-        if (doctorId == null || date.isEmpty()) {
-            shiftLabel.setText("Choose a doctor and enter a date to see their shifts.");
-            return;
+        List<String> dates = doctorId == null ? new ArrayList<>() : appointmentService.getAvailableDates(doctorId);
+        dateCombo.removeAllItems();
+        for (String date : dates) {
+            dateCombo.addItem(date);
         }
+        if (dates.isEmpty()) {
+            dateCombo.addItem("No available dates");
+        }
+        dateCombo.setEnabled(!dates.isEmpty());
+        loadTimes();
+    }
 
-        List<DoctorShift> shifts = appointmentService.getDoctorShifts(doctorId, date);
-        if (shifts.isEmpty()) {
-            shiftLabel.setText("Not on shift on this date.");
-            return;
+    private void loadTimes() {
+        List<String> times = new ArrayList<>();
+        if (dateCombo.isEnabled() && dateCombo.getSelectedItem() != null) {
+            times = appointmentService.getAvailableTimes(selectedDoctorId(), (String) dateCombo.getSelectedItem());
         }
-        StringBuilder text = new StringBuilder();
-        for (DoctorShift shift : shifts) {
-            if (text.length() > 0) text.append(", ");
-            text.append(shift.getStartTime()).append(" - ").append(shift.getEndTime());
+        timeCombo.removeAllItems();
+        for (String time : times) {
+            timeCombo.addItem(time);
         }
-        text.append(" (each appointment is ").append(AppointmentService.SLOT_MINUTES).append(" minutes)");
-        shiftLabel.setText(text.toString());
+        if (times.isEmpty()) {
+            timeCombo.addItem("No free times");
+        }
+        timeCombo.setEnabled(!times.isEmpty());
     }
 
     private void bookAppointment() {
         String doctorId = selectedDoctorId();
-        String date = dateField.getText().trim();
-        String time = timeField.getText().trim();
+        if (!dateCombo.isEnabled()) {
+            JOptionPane.showMessageDialog(this, "This doctor has no upcoming shifts. Please choose another doctor.",
+                    "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        if (!timeCombo.isEnabled()) {
+            JOptionPane.showMessageDialog(this, "There are no free times on this date. Please choose another date.",
+                    "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        String date = (String) dateCombo.getSelectedItem();
+        String time = (String) timeCombo.getSelectedItem();
 
         try {
             Appointment appointment = appointmentService.bookAppointment(patient.getUserID(), doctorId, date, time);
@@ -144,8 +151,7 @@ public class BookAppointmentPanel extends JPanel {
             JOptionPane.showMessageDialog(this,
                 "Appointment booked successfully!\nAppointment ID: " + appointment.getAppointmentId(),
                 "Success", JOptionPane.INFORMATION_MESSAGE);
-            dateField.setText("");
-            timeField.setText("");
+            loadTimes();
         } catch (IllegalArgumentException | SecurityException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }

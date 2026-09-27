@@ -1,16 +1,19 @@
 package admin.service;
 
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
 
 import appointment.repository.AppointmentRepository;
 import audit.service.AuditService;
 import auth.service.AuthenticationService;
+import auth.service.EncryptionService;
 import billing.model.Billing;
 import billing.repository.BillingRepository;
 import common.session.SessionManager;
 import manager.service.DoctorShiftService;
 import medicalrecord.repository.MedicalRecordRepository;
+import notification.service.NotificationService;
 import patient.repository.FeedbackRepository;
 import shared.model.User;
 import shared.repository.UserRepository;
@@ -22,6 +25,8 @@ public class UserService {
     private final ConsultationRateService rateService = new ConsultationRateService();
     private final DepartmentService departmentService = new DepartmentService();
     private final DoctorManagerService doctorManagerService = new DoctorManagerService();
+    private static final String PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+    private final SecureRandom random = new SecureRandom();
 
     public List<User> getAllUsers() {
         SessionManager.requireRole("ADMIN");
@@ -60,6 +65,8 @@ public class UserService {
             userRepository.deleteUser(created.getUserID());
             return null;
         }
+        new NotificationService().send(created.getUserID(), "ACCOUNT", "Welcome, " + created.getFullName()
+                + ". An admin has created your " + role.toLowerCase() + " account (" + created.getUserID() + ").");
         return created;
     }
 
@@ -68,6 +75,9 @@ public class UserService {
         User user = userRepository.findById(userId);
         if (user == null) {
             throw new IllegalArgumentException("That user no longer exists.");
+        }
+        if (userId.equals(admin.getUserID())) {
+            user = admin;
         }
         authService.checkUserDetails(userId, username, fullName, gender, phone, email);
 
@@ -87,6 +97,31 @@ public class UserService {
             new AuditService().logActivity(admin, "Updated user " + userId + ".");
         }
         return saved;
+    }
+
+    public String resetPassword(String userId) {
+        User admin = SessionManager.requireRole("ADMIN");
+        if (admin.getUserID().equals(userId)) {
+            throw new IllegalArgumentException("Use Change Password in your profile to change your own password.");
+        }
+        User user = userRepository.findById(userId);
+        if (user == null) {
+            throw new IllegalArgumentException("That user no longer exists.");
+        }
+
+        StringBuilder temporaryPassword = new StringBuilder();
+        for (int i = 0; i < 8; i++) {
+            temporaryPassword.append(PASSWORD_CHARS.charAt(random.nextInt(PASSWORD_CHARS.length())));
+        }
+        user.setPassword(EncryptionService.hash(temporaryPassword.toString()));
+        user.setMustChangePassword(true);
+        if (!userRepository.updateUser(user)) {
+            return null;
+        }
+        new AuditService().logActivity(admin, "Reset the password of user " + userId + ".");
+        new NotificationService().send(userId, "ACCOUNT",
+                "An admin reset your password. You will need to set a new one at your next login.");
+        return temporaryPassword.toString();
     }
 
     public boolean deleteUsers(String[] userIds) {

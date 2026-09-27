@@ -1,6 +1,7 @@
 package patient.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -13,11 +14,16 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import admin.model.DoctorManagerAssignment;
+import admin.repository.DoctorManagerRepository;
 import appointment.model.Appointment;
 import appointment.repository.AppointmentRepository;
 import common.constants.FileConstants;
 import common.session.SessionManager;
 import doctor.model.Doctor;
+import medicalrecord.model.MedicalManager;
+import notification.model.Notification;
+import notification.service.NotificationService;
 import patient.model.Feedback;
 import patient.model.Patient;
 import patient.repository.FeedbackRepository;
@@ -42,6 +48,8 @@ class FeedbackServiceFunctionalTest {
         Files.deleteIfExists(file);
         Files.deleteIfExists(Path.of(FileConstants.APPOINTMENTS_FILE));
         Files.deleteIfExists(Path.of(FileConstants.USERS_FILE));
+        Files.deleteIfExists(Path.of(FileConstants.DOCTOR_MANAGERS_FILE));
+        Files.deleteIfExists(Path.of(FileConstants.NOTIFICATIONS_FILE));
 
         users.addUser(doctorTan);
         users.addUser(doctorLim);
@@ -116,6 +124,30 @@ class FeedbackServiceFunctionalTest {
         assertEquals(1, saved.size());
         assertEquals(4, saved.get(0).getRating());
         assertEquals("Better", saved.get(0).getComment());
+    }
+
+    @Test
+    void theDoctorAndTheirManagerAreToldAboutARatingWithoutThePatientsDetails() {
+        new DoctorManagerRepository().add(new DoctorManagerAssignment("U001", "U010"));
+
+        feedback.addFeedback(new Feedback("P001", "U001", 4, "Kind and quick"));
+        feedback.updateFeedback(new Feedback("P001", "U001", 5, "Even better"));
+
+        assertTrue(new NotificationService().getInbox("P001").isEmpty());
+        SessionManager.setCurrentUser(doctorTan);
+        List<Notification> doctorInbox = new NotificationService().getInbox("U001");
+        assertEquals(2, doctorInbox.size());
+        assertEquals("FEEDBACK", doctorInbox.get(0).getType());
+        assertEquals("A patient rated you 4/5.", doctorInbox.get(0).getMessage());
+        assertEquals("A patient rated you 5/5.", doctorInbox.get(1).getMessage());
+
+        SessionManager.setCurrentUser(new MedicalManager("U010", "mgr", "x", "Mary", "F", "0123456789", "mary@h.com", "MANAGER"));
+        List<Notification> managerInbox = new NotificationService().getInbox("U010");
+        assertEquals(2, managerInbox.size());
+        assertEquals("Dr Tan (U001) was rated 4/5 by a patient.", managerInbox.get(0).getMessage());
+        for (Notification n : managerInbox) {
+            assertFalse(n.getMessage().contains("Ali") || n.getMessage().contains("P001"));
+        }
     }
 
     @Test

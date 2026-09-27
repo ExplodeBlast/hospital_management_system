@@ -19,6 +19,8 @@ import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 
 import admin.model.Insurance;
+import admin.model.Medicine;
+import admin.service.MedicineService;
 import appointment.model.Appointment;
 import billing.model.Billing;
 import billing.repository.BillingRepository;
@@ -39,6 +41,7 @@ public class DoctorConsultationPanel extends JPanel {
     private final PrescriptionService prescriptionService = new PrescriptionService();
     private final DoctorAppointmentService appointmentService = new DoctorAppointmentService();
     private final BillingService billingService = new BillingService(new BillingRepository());
+    private final MedicineService medicineService = new MedicineService();
     private final JTextField patient = new JTextField();
     private final JTextField date = new JTextField();
     private final JTextField systolic = new JTextField();
@@ -50,12 +53,13 @@ public class DoctorConsultationPanel extends JPanel {
     private final JTextField labRequest = new JTextField();
     private final JTextField xRayRequest = new JTextField();
     private final JTextField imagingRequest = new JTextField();
-    private final JTextField medicine = new JTextField();
+    private final JComboBox<String> medicine = new JComboBox<>();
+    private final List<Medicine> medicineChoices; // mirrors medicine items by index; index 0 is "Select a medicine"
     private final JTextField dosage = new JTextField();
     private final JTextField duration = new JTextField();
     private final JTextField prescriptionNotes = new JTextField();
     private final DefaultTableModel medicines = new DefaultTableModel(
-            new String[]{"Medicine", "Dosage", "Duration", "Instructions"}, 0) {
+            new String[]{"ID", "Medicine", "Dosage", "Duration", "Instructions"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
     private final JTable medicinesTable = new JTable(medicines);
@@ -70,6 +74,11 @@ public class DoctorConsultationPanel extends JPanel {
         insurance.addItem("None");
         for (Insurance plan : insuranceChoices) {
             insurance.addItem(plan.getName());
+        }
+        medicineChoices = medicineService.getAllMedicines();
+        medicine.addItem("Select a medicine");
+        for (Medicine choice : medicineChoices) {
+            medicine.addItem(choice.getName() + " (RM " + String.format("%.2f", choice.getPrice()) + ")");
         }
         patient.setEditable(false);
         date.setEditable(false);
@@ -121,8 +130,9 @@ public class DoctorConsultationPanel extends JPanel {
 
     private void addMedicine() {
         try {
-            prescriptionService.validatePrescriptionDetails(medicine.getText(), dosage.getText(), duration.getText());
-            medicines.addRow(new Object[]{medicine.getText().trim(), dosage.getText().trim(),
+            prescriptionService.validatePrescriptionDetails(selectedMedicineId(), dosage.getText(), duration.getText());
+            Medicine chosen = medicineChoices.get(medicine.getSelectedIndex() - 1);
+            medicines.addRow(new Object[]{chosen.getMedicineId(), chosen.getName(), dosage.getText().trim(),
                     duration.getText().trim(), prescriptionNotes.getText().trim()});
             clearMedicineFields();
         } catch (IllegalArgumentException e) {
@@ -149,10 +159,10 @@ public class DoctorConsultationPanel extends JPanel {
                 throw new IllegalStateException("Select an appointment before saving a consultation.");
             }
             appointmentService.checkReadyForConsultation(doctor.getUserID(), appointment);
-            if (prescriptionService.validateOptionalPrescription(medicine.getText(), dosage.getText(),
+            if (prescriptionService.validateOptionalPrescription(selectedMedicineId(), dosage.getText(),
                     duration.getText(), prescriptionNotes.getText())) {
                 throw new IllegalArgumentException(
-                        "Press Add Medicine to add the medicine you typed, or clear those fields.");
+                        "Press Add Medicine to add the medicine you chose, or clear those fields.");
             }
             String vitalSigns = recordService.formatVitalSigns(systolic.getText(), diastolic.getText(),
                     temperature.getText(), heartRate.getText());
@@ -162,18 +172,21 @@ public class DoctorConsultationPanel extends JPanel {
             List<String> prescriptionIds = new ArrayList<>();
             for (int row = 0; row < medicines.getRowCount(); row++) {
                 Prescription prescription = prescriptionService.createPrescription(doctor.getUserID(),
-                        record.getRecordId(), cell(row, 0), cell(row, 1), cell(row, 2), cell(row, 3));
+                        record.getRecordId(), cell(row, 0), cell(row, 2), cell(row, 3), cell(row, 4));
                 prescriptions.add(prescription);
                 prescriptionIds.add(prescription.getPrescriptionId());
             }
             if (!prescriptionIds.isEmpty()) {
                 recordService.linkPrescriptions(doctor.getUserID(), record, prescriptionIds);
             }
-            bill = billingService.createBill(patient.getText(), doctor.getUserID(), selectedInsuranceId());
+            bill = billingService.createBill(appointment.getAppointmentId(), record.getRecordId(), selectedInsuranceId());
             appointmentService.completeConsultation(doctor.getUserID(), appointment);
             JOptionPane.showMessageDialog(this, "Consultation saved as " + record.getRecordId()
-                    + "\nBill " + bill.getBillId() + ": patient pays RM "
-                    + String.format("%.2f", bill.getFinalAmount()),
+                    + "\nBill " + bill.getBillId() + " for appointment " + bill.getAppointmentId()
+                    + "\nConsultation fee: RM " + String.format("%.2f", bill.getConsultFee())
+                    + "\nMedicines: RM " + String.format("%.2f", bill.getMedicineCost())
+                    + "\nInsurance pays: RM " + String.format("%.2f", bill.getInsuranceDeduction())
+                    + "\nPatient pays: RM " + String.format("%.2f", bill.getFinalAmount()),
                     "Success", JOptionPane.INFORMATION_MESSAGE);
             clearForm();
             afterSave.run();
@@ -188,6 +201,11 @@ public class DoctorConsultationPanel extends JPanel {
     private String selectedInsuranceId() {
         int index = insurance.getSelectedIndex();
         return index <= 0 ? null : insuranceChoices.get(index - 1).getInsuranceId();
+    }
+
+    private String selectedMedicineId() {
+        int index = medicine.getSelectedIndex();
+        return index <= 0 ? null : medicineChoices.get(index - 1).getMedicineId();
     }
 
     private String cell(int row, int column) {
@@ -226,7 +244,8 @@ public class DoctorConsultationPanel extends JPanel {
     }
 
     private void clearMedicineFields() {
-        for (JTextField field : new JTextField[]{medicine, dosage, duration, prescriptionNotes}) {
+        medicine.setSelectedIndex(0);
+        for (JTextField field : new JTextField[]{dosage, duration, prescriptionNotes}) {
             field.setText("");
         }
     }

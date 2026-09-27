@@ -60,7 +60,9 @@ public class ViewBillsPanel extends JPanel {
     private JTable buildTable() {
         tableModel = new DefaultTableModel();
         tableModel.addColumn("Bill ID");
+        tableModel.addColumn("Appointment");
         tableModel.addColumn("Consultation Fee");
+        tableModel.addColumn("Medicines");
         tableModel.addColumn("Insurance Deduction");
         tableModel.addColumn("Final Payable");
 
@@ -76,7 +78,9 @@ public class ViewBillsPanel extends JPanel {
         for (Billing bill : bills) {
             tableModel.addRow(new Object[]{
                 bill.getBillId(),
+                bill.getAppointmentId(),
                 String.format("RM %.2f", bill.getConsultFee()),
+                String.format("RM %.2f", bill.getMedicineCost()),
                 String.format("RM %.2f", bill.getInsuranceDeduction()),
                 String.format("RM %.2f", bill.getFinalAmount())
             });

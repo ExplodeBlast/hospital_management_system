@@ -5,9 +5,12 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import admin.model.DoctorManagerAssignment;
+import admin.repository.DoctorManagerRepository;
 import appointment.model.Appointment;
 import appointment.repository.AppointmentRepository;
 import common.session.SessionManager;
+import notification.service.NotificationService;
 import patient.model.Feedback;
 import patient.repository.FeedbackRepository;
 import shared.model.User;
@@ -21,6 +24,7 @@ public class FeedbackService {
     private final FeedbackRepository feedbackRepository = new FeedbackRepository();
     private final AppointmentRepository appointmentRepository = new AppointmentRepository();
     private final UserRepository userRepository = new UserRepository();
+    private final DoctorManagerRepository doctorManagerRepository = new DoctorManagerRepository();
 
     /**
      * Adds a feedback entry.
@@ -31,10 +35,16 @@ public class FeedbackService {
         User current = SessionManager.requireRole("PATIENT");
         checkFeedback(current, feedback);
 
+        boolean saved;
         if (feedbackRepository.findByPatientAndDoctor(feedback.getPatientId(), feedback.getDoctorId()) != null) {
-            return feedbackRepository.updateFeedback(feedback);
+            saved = feedbackRepository.updateFeedback(feedback);
+        } else {
+            saved = feedbackRepository.addFeedback(feedback);
         }
-        return feedbackRepository.addFeedback(feedback);
+        if (saved) {
+            notifyRating(feedback);
+        }
+        return saved;
     }
 
     /**
@@ -45,7 +55,11 @@ public class FeedbackService {
     public boolean updateFeedback(Feedback feedback) {
         User current = SessionManager.requireRole("PATIENT");
         checkFeedback(current, feedback);
-        return feedbackRepository.updateFeedback(feedback);
+        boolean saved = feedbackRepository.updateFeedback(feedback);
+        if (saved) {
+            notifyRating(feedback);
+        }
+        return saved;
     }
 
     /**
@@ -158,6 +172,20 @@ public class FeedbackService {
     public int countDoctorFeedback(String doctorId) {
         SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
         return feedbackRepository.findByDoctorId(doctorId).size();
+    }
+
+    private void notifyRating(Feedback feedback) {
+        String doctorId = feedback.getDoctorId();
+        String rating = feedback.getRating() + "/5";
+        NotificationService notifications = new NotificationService();
+        notifications.send(doctorId, "FEEDBACK", "A patient rated you " + rating + ".");
+
+        DoctorManagerAssignment assignment = doctorManagerRepository.findByDoctorId(doctorId);
+        if (assignment != null) {
+            User doctor = userRepository.findById(doctorId);
+            notifications.send(assignment.getManagerId(), "FEEDBACK",
+                    doctor.getFullName() + " (" + doctorId + ") was rated " + rating + " by a patient.");
+        }
     }
 
     private void checkFeedback(User current, Feedback feedback) {

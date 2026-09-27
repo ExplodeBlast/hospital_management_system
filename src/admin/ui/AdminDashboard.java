@@ -24,6 +24,7 @@ public class AdminDashboard extends BaseDashboard {
         addPage("Department Management", new DepartmentManagement());
         addPage("Ward Management", new WardManagement());
         addPage("Insurance Management", new InsuranceManagement());
+        addPage("Medicine Management", new MedicineManagement());
         addPage("Consultation Management", new ConsultationRateManagement());
         addPage("Assign Doctors", new DoctorDepartmentManagement());
         addPage("Doctor Managers", new DoctorManagerManagement());
@@ -82,6 +83,10 @@ public class AdminDashboard extends BaseDashboard {
         JButton InsuranceButton = new JButton("Insurance Management");
         InsuranceButton.addActionListener(e -> showPage("Insurance Management"));
         buttons.add(InsuranceButton);
+
+        JButton medicineButton = new JButton("Medicine Management");
+        medicineButton.addActionListener(e -> showPage("Medicine Management"));
+        buttons.add(medicineButton);
 
         JButton roomsButton = new JButton("Consultation Rooms");
         roomsButton.addActionListener(e -> showPage("Consultation Rooms"));

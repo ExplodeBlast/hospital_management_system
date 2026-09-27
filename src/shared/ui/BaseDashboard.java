@@ -4,10 +4,12 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
+import javax.swing.UIManager;
 
 import audit.service.AuditService;
 import auth.ui.LoginFrame;
 import common.session.SessionManager;
+import notification.service.NotificationService;
 import notification.ui.NotificationFrame;
 
 import javax.swing.JLabel;
@@ -16,6 +18,7 @@ import javax.swing.JOptionPane;
 import shared.model.User;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.FlowLayout;
 import java.util.HashSet;
 import java.util.Set;
@@ -27,6 +30,7 @@ public abstract class BaseDashboard extends JFrame {
     private final JPanel pages = new JPanel(cards);
     private JLabel welcomeLabel;
     private JButton homeButton;
+    private JButton notificationButton;
     private String homePageName; // set to whichever page name is registered first
     private final Set<String> pageNames = new HashSet<>();
     
@@ -88,7 +92,8 @@ public abstract class BaseDashboard extends JFrame {
 
         // Right: buttons
         homeButton = new JButton("Back to Dashboard");
-        JButton notificationButton = new JButton("Notifications");
+        notificationButton = new JButton("Notifications");
+        refreshUnreadCount();
         JButton logoutButton = new JButton("Logout");
         JButton profileButton = new JButton("Profile");
 
@@ -114,6 +119,18 @@ public abstract class BaseDashboard extends JFrame {
 
     private void onNotification() {
         new NotificationFrame(this, user.getUserID()).setVisible(true);
+        refreshUnreadCount();
+    }
+
+    private void refreshUnreadCount() {
+        int unread = new NotificationService().countUnread(user.getUserID());
+        if (unread > 0) {
+            notificationButton.setText("Notifications (" + unread + ")");
+            notificationButton.setForeground(Color.RED);
+        } else {
+            notificationButton.setText("Notifications");
+            notificationButton.setForeground(UIManager.getColor("Button.foreground"));
+        }
     }
 
     private void onLogout() {

@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,8 @@ import common.constants.FileConstants;
 import common.session.SessionManager;
 import doctor.model.Doctor;
 import medicalrecord.model.MedicalManager;
+import notification.model.Notification;
+import notification.service.NotificationService;
 import patient.model.Patient;
 import shared.repository.UserRepository;
 
@@ -33,6 +36,7 @@ class DepartmentServiceFunctionalTest {
         Files.createDirectories(Path.of(FileConstants.DEPARTMENTS_FILE).getParent());
         Files.deleteIfExists(Path.of(FileConstants.DEPARTMENTS_FILE));
         Files.deleteIfExists(Path.of(FileConstants.USERS_FILE));
+        Files.deleteIfExists(Path.of(FileConstants.NOTIFICATIONS_FILE));
         SessionManager.setCurrentUser(admin);
     }
 
@@ -106,5 +110,26 @@ class DepartmentServiceFunctionalTest {
         assertTrue(service.getDepartment(cardio.getDepartmentId()).getDoctorIds().isEmpty());
         assertThrows(IllegalArgumentException.class, () -> service.assignDoctor("U001", cardio.getDepartmentId()),
                 "Only a DOCTOR user can join a department");
+    }
+
+    @Test
+    void theDoctorIsToldWhenTheirDepartmentChanges() {
+        Doctor tan = new Doctor("U002", "drtan", "x", "Dr Tan", "M", "0123456789", "tan@example.com", "DOCTOR");
+        new UserRepository().addUser(tan);
+        Department cardio = service.addDepartment("Cardiology", "Heart care");
+        Department neuro = service.addDepartment("Neurology", "Brain care");
+
+        service.assignDoctor("U002", cardio.getDepartmentId());
+        service.moveDoctor("U002", neuro.getDepartmentId());
+        service.unassignDoctors(new String[]{"U002"});
+
+        assertTrue(new NotificationService().getInbox("U001").isEmpty());
+        SessionManager.setCurrentUser(tan);
+        List<Notification> inbox = new NotificationService().getInbox("U002");
+        assertEquals(3, inbox.size());
+        assertEquals("ASSIGNMENT", inbox.get(0).getType());
+        assertEquals("You have been assigned to the Cardiology department.", inbox.get(0).getMessage());
+        assertEquals("You have been moved from Cardiology to Neurology.", inbox.get(1).getMessage());
+        assertEquals("You have been removed from the Neurology department.", inbox.get(2).getMessage());
     }
 }

@@ -8,6 +8,7 @@ import common.session.SessionManager;
 import notification.model.Notification;
 import notification.repository.NotificationRepository;
 import shared.model.User;
+import shared.repository.UserRepository;
 import shared.service.CreateNewID;
 import shared.validation.Validator;
 
@@ -16,6 +17,7 @@ import shared.validation.Validator;
  */
 public class NotificationService {
     private final NotificationRepository notificationRepository = new NotificationRepository();
+    private final UserRepository userRepository = new UserRepository();
 
     /**
      * Sends a notification and saves it.
@@ -27,16 +29,20 @@ public class NotificationService {
      */
     public Notification send (String recipientUserId, String type, String message) {
         SessionManager.requireRole(User.ROLES);
-        if (Validator.isEmpty(recipientUserId) || Validator.isEmpty(type) || Validator.isEmpty(message)) {
-            throw new IllegalArgumentException("Recipient, type and message are required.");
+        return save(recipientUserId, type, message);
+    }
+
+    /**
+     * Sends the same notification to every admin.
+     * Unlike send, nobody has to be logged in, because a patient registering
+     * from the login screen has no session yet.
+     * @param type The kind of notification, such as ACCOUNT.
+     * @param message The text to show them.
+     */
+    public void sendToAdmins(String type, String message) {
+        for (User admin : userRepository.findByRole("ADMIN")) {
+            save(admin.getUserID(), type, message);
         }
-
-        String id = CreateNewID.newID(FileConstants.NOTIFICATIONS_FILE, "N");
-        String timestamp = LocalDateTime.now().toString();
-
-        Notification notification = new Notification(id, recipientUserId, type, message, timestamp, false);
-        notificationRepository.saveNotification(notification);
-        return notification;
     }
 
     /**
@@ -47,6 +53,21 @@ public class NotificationService {
     public List<Notification> getInbox(String userId) {
         requireOwner(userId);
         return notificationRepository.findByRecipient(userId);
+    }
+
+    /**
+     * Counts the notifications a user has not read yet.
+     * @param userId The user whose inbox to check.
+     * @return How many are still unread.
+     */
+    public int countUnread(String userId) {
+        int count = 0;
+        for (Notification notification : getInbox(userId)) {
+            if (!notification.isRead()) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /**
@@ -64,5 +85,18 @@ public class NotificationService {
         if (!user.getUserID().equals(userId)) {
             throw new SecurityException("You can only read your own notifications.");
         }
+    }
+
+    private Notification save(String recipientUserId, String type, String message) {
+        if (Validator.isEmpty(recipientUserId) || Validator.isEmpty(type) || Validator.isEmpty(message)) {
+            throw new IllegalArgumentException("Recipient, type and message are required.");
+        }
+
+        String id = CreateNewID.newID(FileConstants.NOTIFICATIONS_FILE, "N");
+        String timestamp = LocalDateTime.now().toString();
+
+        Notification notification = new Notification(id, recipientUserId, type, message, timestamp, false);
+        notificationRepository.saveNotification(notification);
+        return notification;
     }
 }

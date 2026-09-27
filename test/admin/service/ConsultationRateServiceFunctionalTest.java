@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,8 @@ import admin.repository.ConsultationRateRepository;
 import common.constants.FileConstants;
 import common.session.SessionManager;
 import doctor.model.Doctor;
+import notification.model.Notification;
+import notification.service.NotificationService;
 import shared.repository.UserRepository;
 
 class ConsultationRateServiceFunctionalTest {
@@ -28,6 +31,7 @@ class ConsultationRateServiceFunctionalTest {
         Files.createDirectories(Path.of(FileConstants.USERS_FILE).getParent());
         Files.deleteIfExists(Path.of(FileConstants.USERS_FILE));
         Files.deleteIfExists(Path.of(FileConstants.CONSULTATION_RATES_FILE));
+        Files.deleteIfExists(Path.of(FileConstants.NOTIFICATIONS_FILE));
         new UserRepository().addUser(new Doctor("U002", "drtan", "x", "Dr Tan", "M", "0123456789", "tan@example.com", "DOCTOR"));
         SessionManager.setCurrentUser(new AdminStaff("U001", "admin", "x", "Admin", "M", "0123456789", "admin@example.com", "ADMIN"));
     }
@@ -41,6 +45,20 @@ class ConsultationRateServiceFunctionalTest {
         assertTrue(service.addRate("U002", "80"));
         assertThrows(IllegalArgumentException.class, () -> service.addRate("U002", "90"), "One rate per doctor");
         assertEquals(80.0, service.getRate("U002").getAmount());
+    }
+
+    @Test
+    void theDoctorIsToldWhenTheirRateIsSetOrChanged() {
+        service.addRate("U002", "80");
+        service.updateRate("U002", "95.5");
+
+        assertTrue(new NotificationService().getInbox("U001").isEmpty());
+        SessionManager.setCurrentUser(new UserRepository().findById("U002"));
+        List<Notification> inbox = new NotificationService().getInbox("U002");
+        assertEquals(2, inbox.size());
+        assertEquals("BILLING", inbox.get(0).getType());
+        assertEquals("Your consultation rate has been set to RM 80.00.", inbox.get(0).getMessage());
+        assertEquals("Your consultation rate has changed to RM 95.50.", inbox.get(1).getMessage());
     }
 
     @Test

@@ -94,16 +94,17 @@ class ReportServiceFunctionalTest {
     }
 
     @Test
-    void revenueIsEveryFeeBilledSplitIntoInsuranceAndPatientParts() {
-        bills.add(new Billing("B001", "P001", 150.0, 100.0, 50.0, "U001"));
-        bills.add(new Billing("B002", "P002", 80.0, 0.0, 80.0, "U001"));
+    void revenueIsEveryFeeAndMedicineBilledSplitIntoInsuranceAndPatientParts() {
+        bills.add(new Billing("B001", "P001", 150.0, 115.0, 70.0, "U001", 35.0, "A001"));
+        bills.add(new Billing("B002", "P002", 80.0, 0.0, 80.0, "U001", 0.0, ""));
 
         HospitalReport report = reports.generateReport();
 
         assertEquals(2, report.getTotalBills());
-        assertEquals(230.0, report.getTotalRevenue(), 0.001);
-        assertEquals(100.0, report.getTotalInsurancePaid(), 0.001);
-        assertEquals(130.0, report.getTotalPatientPaid(), 0.001);
+        assertEquals(35.0, report.getTotalMedicineCost(), 0.001);
+        assertEquals(265.0, report.getTotalRevenue(), 0.001);
+        assertEquals(115.0, report.getTotalInsurancePaid(), 0.001);
+        assertEquals(150.0, report.getTotalPatientPaid(), 0.001);
     }
 
     @Test
