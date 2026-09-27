@@ -20,11 +20,6 @@ import shared.model.User;
 import shared.ui.CrudTablePanel;
 import shared.ui.UiHelpers;
 
-/**
- * Assigns and edits how much each doctor charges per consultation.
- * Keyed by doctorId rather than a generated ID, so "Add" picks from doctors
- * who don't have a rate yet instead of creating a brand new record.
- */
 public class ConsultationRateManagement extends JPanel {
     private final ConsultationRateService rateService = new ConsultationRateService();
     private final UserService userService = new UserService();
@@ -116,8 +111,6 @@ public class ConsultationRateManagement extends JPanel {
 
     private void editConsultationRate(String doctorId) {
         ConsultationRate rateToEdit = rateService.getRate(doctorId);
-        // The table is only reloaded on refresh, so the selected row may name a
-        // doctor whose rate has since been removed from the file.
         if (rateToEdit == null) {
             UiHelpers.error(this, "Not Found", "That doctor no longer has a consultation rate.");
             crudTablePanel.refresh();
@@ -127,7 +120,7 @@ public class ConsultationRateManagement extends JPanel {
 
         doctorComboBox.removeAllItems();
         doctorComboBox.addItem(doctorId + (doctor != null ? " - " + doctor.getFullName() : ""));
-        doctorComboBox.setEnabled(false); // doctor cannot be changed once a rate exists
+        doctorComboBox.setEnabled(false);
         amountField.setText(String.valueOf(rateToEdit.getAmount()));
         final JPanel formPanel = formPanel();
 

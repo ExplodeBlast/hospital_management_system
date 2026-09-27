@@ -13,11 +13,6 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/**
- * Functional tests: drive the real FileManager against a scratch data file the
- * way every repository does. No mocks - runs against a scratch file under
- * test-sandbox/data/.
- */
 class FileManagerFunctionalTest {
 
     private static final String SCRATCH_FILE = "data/test_file_manager_scratch.txt";

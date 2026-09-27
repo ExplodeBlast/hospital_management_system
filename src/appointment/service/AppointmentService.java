@@ -21,9 +21,6 @@ import shared.repository.UserRepository;
 import shared.service.CreateNewID;
 import shared.validation.Validator;
 
-/**
- * Business logic for appointments, including conflict checking and scheduling.
- */
 public class AppointmentService {
     public static final int SLOT_MINUTES = 30;
 
@@ -31,14 +28,6 @@ public class AppointmentService {
     private final DoctorShiftRepository shiftRepository = new DoctorShiftRepository();
     private final UserRepository userRepository = new UserRepository();
 
-    /**
-     * Books a new appointment if there is no conflict.
-     * @param patientId The patient booking the appointment.
-     * @param doctorId The doctor for the appointment.
-     * @param date The appointment date (format: YYYY-MM-DD).
-     * @param time The appointment time (format: HH:MM).
-     * @return The new appointment if successful, null otherwise.
-     */
     public Appointment bookAppointment(String patientId, String doctorId, String date, String time) {
         User current = SessionManager.requireRole("PATIENT");
         if (!current.getUserID().equals(patientId)) {
@@ -57,13 +46,6 @@ public class AppointmentService {
         return appointment;
     }
 
-    /**
-     * Checks if a doctor has another appointment within 30 minutes of the given date and time.
-     * @param doctorId The doctor ID.
-     * @param date The appointment date.
-     * @param time The appointment time.
-     * @return true if there is a conflict, false otherwise.
-     */
     public boolean hasConflict(String doctorId, String date, String time) {
         SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
         if (!Validator.isValidTime(time)) {
@@ -77,11 +59,6 @@ public class AppointmentService {
         return false;
     }
 
-    /**
-     * Cancels an appointment.
-     * @param appointmentId The ID of the appointment to cancel.
-     * @return true if successful.
-     */
     public boolean cancelAppointment(String appointmentId) {
         User current = SessionManager.requireRole("PATIENT");
         Appointment appointment = findOwnAppointment(current, appointmentId);
@@ -101,13 +78,6 @@ public class AppointmentService {
         return true;
     }
 
-    /**
-     * Reschedules an appointment to a new date and time.
-     * @param appointmentId The appointment to reschedule.
-     * @param newDate The new date (format: YYYY-MM-DD).
-     * @param newTime The new time (format: HH:MM).
-     * @return true if successful.
-     */
     public boolean rescheduleAppointment(String appointmentId, String newDate, String newTime) {
         User current = SessionManager.requireRole("PATIENT");
         Appointment appointment = findOwnAppointment(current, appointmentId);
@@ -145,11 +115,6 @@ public class AppointmentService {
         return result;
     }
 
-    /**
-     * Gets the days from today onwards that a doctor has a shift.
-     * @param doctorId The doctor ID.
-     * @return The dates in order, each listed once.
-     */
     public List<String> getAvailableDates(String doctorId) {
         SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
         TreeSet<String> dates = new TreeSet<>();
@@ -165,12 +130,6 @@ public class AppointmentService {
         return new ArrayList<>(dates);
     }
 
-    /**
-     * Gets the times the logged-in patient could book with a doctor on a date.
-     * @param doctorId The doctor ID.
-     * @param date The date (format: YYYY-MM-DD).
-     * @return The free slot start times in order.
-     */
     public List<String> getAvailableTimes(String doctorId, String date) {
         User current = SessionManager.requireRole("PATIENT");
         TreeSet<String> times = new TreeSet<>();
@@ -196,11 +155,6 @@ public class AppointmentService {
         return new ArrayList<>(times);
     }
 
-    /**
-     * Gets all appointments for a patient.
-     * @param patientId The patient ID.
-     * @return A list of the patient's appointments.
-     */
     public List<Appointment> getPatientAppointments(String patientId) {
         User current = SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
         if (current.getRole().equals("PATIENT") && !current.getUserID().equals(patientId)) {
@@ -209,32 +163,16 @@ public class AppointmentService {
         return appointmentRepository.findByPatientId(patientId);
     }
 
-    /**
-     * Gets all appointments for a doctor.
-     * @param doctorId The doctor ID.
-     * @return A list of the doctor's appointments.
-     */
     public List<Appointment> getDoctorAppointments(String doctorId) {
         SessionManager.requireRole("DOCTOR", "ADMIN", "MANAGER");
         return appointmentRepository.findByDoctorId(doctorId);
     }
 
-    /**
-     * Gets all appointments on a specific date for a doctor.
-     * @param doctorId The doctor ID.
-     * @param date The date to search for.
-     * @return A list of appointments on that date.
-     */
     public List<Appointment> getDoctorAppointmentsByDate(String doctorId, String date) {
         SessionManager.requireRole("DOCTOR", "ADMIN", "MANAGER");
         return appointmentRepository.findByDoctorAndDate(doctorId, date);
     }
 
-    /**
-     * Gets a specific appointment by ID.
-     * @param appointmentId The appointment ID.
-     * @return The appointment, or null if not found.
-     */
     public Appointment getAppointment(String appointmentId) {
         User current = SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
         Appointment appointment = appointmentRepository.findById(appointmentId);
@@ -245,10 +183,6 @@ public class AppointmentService {
         return appointment;
     }
 
-    /**
-     * Gets all appointments in the system.
-     * @return A list of all appointments.
-     */
     public List<Appointment> getAllAppointments() {
         SessionManager.requireRole("DOCTOR", "ADMIN", "MANAGER");
         return appointmentRepository.getAllAppointments();

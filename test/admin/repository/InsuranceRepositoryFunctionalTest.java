@@ -16,11 +16,6 @@ import org.junit.jupiter.api.Test;
 import admin.model.Insurance;
 import common.constants.FileConstants;
 
-/**
- * Functional tests: drive the real InsuranceRepository against the real
- * insurance.txt. No mocks - runs against data/insurance.txt under
- * test-sandbox/.
- */
 class InsuranceRepositoryFunctionalTest {
 
     private static final Path INSURANCE_FILE = Path.of(FileConstants.INSURANCE_FILE);

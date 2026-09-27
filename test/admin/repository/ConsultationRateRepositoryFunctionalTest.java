@@ -15,11 +15,6 @@ import org.junit.jupiter.api.Test;
 import admin.model.ConsultationRate;
 import common.constants.FileConstants;
 
-/**
- * Functional tests: drive the real ConsultationRateRepository against the
- * real consultation_rates.txt. No mocks - runs against
- * data/consultation_rates.txt under test-sandbox/.
- */
 class ConsultationRateRepositoryFunctionalTest {
 
     private static final Path CONSULTATION_RATES_FILE = Path.of(FileConstants.CONSULTATION_RATES_FILE);

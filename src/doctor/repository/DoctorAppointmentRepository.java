@@ -7,7 +7,6 @@ import appointment.model.Appointment;
 import common.constants.FileConstants;
 import common.utils.FileManager;
 
-/** Reads and updates appointment rows used by the Doctor module. */
 public class DoctorAppointmentRepository {
     public List<Appointment> findByDoctorId(String doctorId) {
         List<Appointment> appointments = new ArrayList<>();

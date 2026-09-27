@@ -32,7 +32,6 @@ public class PatientDashboard extends BaseDashboard {
         showPage("Home");
     }
 
-    /** Lets the panels in this package return to the home page; showPage itself is protected. */
     void goHome() {
         showPage("Home");
     }
@@ -41,14 +40,12 @@ public class PatientDashboard extends BaseDashboard {
         JPanel homePage = new JPanel(new BorderLayout());
         homePage.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
         
-        // Title and welcome message
         JLabel titleLabel = new JLabel("<html><h2>Welcome to Patient Dashboard</h2></html>");
         
         JLabel infoLabel = new JLabel(
             "<html><p>Use the buttons below to manage your appointments and health information.</p></html>"
         );
         
-        // Navigation buttons
         JPanel buttonPanel = new JPanel(new GridLayout(4, 2, 10, 10));
         buttonPanel.setBorder(BorderFactory.createEmptyBorder(20, 0, 0, 0));
         

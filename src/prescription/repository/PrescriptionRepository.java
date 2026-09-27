@@ -7,7 +7,6 @@ import common.constants.FileConstants;
 import common.utils.FileManager;
 import prescription.model.Prescription;
 
-/** Persists digital prescriptions in prescriptions.txt. */
 public class PrescriptionRepository {
     public boolean save(Prescription prescription) {
         return FileManager.addLine(FileConstants.PRESCRIPTIONS_FILE, prescription.toLine());

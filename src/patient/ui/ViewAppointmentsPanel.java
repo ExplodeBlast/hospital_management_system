@@ -20,9 +20,6 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.util.List;
 
-/**
- * Panel for viewing and managing patient appointments.
- */
 public class ViewAppointmentsPanel extends JPanel {
 
     private final PatientDashboard dashboard;
@@ -43,12 +40,10 @@ public class ViewAppointmentsPanel extends JPanel {
         JLabel titleLabel = new JLabel("My Appointments");
         add(titleLabel, BorderLayout.NORTH);
         
-        // Create table
         appointmentTable = buildAppointmentTable();
         JScrollPane scrollPane = new JScrollPane(appointmentTable);
         add(scrollPane, BorderLayout.CENTER);
         
-        // Action buttons
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
         
         JButton refreshButton = new JButton("Refresh");
@@ -168,7 +163,7 @@ public class ViewAppointmentsPanel extends JPanel {
         }
         String newDate = (String) JOptionPane.showInputDialog(this, "New date:", "Reschedule",
                 JOptionPane.QUESTION_MESSAGE, null, dates.toArray(), dates.get(0));
-        if (newDate == null) return; // user pressed Cancel
+        if (newDate == null) return;
 
         List<String> times = appointmentService.getAvailableTimes(doctorId, newDate);
         if (times.isEmpty()) {

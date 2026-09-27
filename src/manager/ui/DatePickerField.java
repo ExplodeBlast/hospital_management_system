@@ -8,7 +8,6 @@ import java.util.Calendar;
 import java.util.Date;
 import javax.swing.*;
 
-// A text field with a small calendar popup for choosing dates.
 public class DatePickerField extends JTextField {
 
     private static final SimpleDateFormat DISPLAY_FORMAT = new SimpleDateFormat("yyyy-MM-dd");
@@ -34,7 +33,6 @@ public class DatePickerField extends JTextField {
         });
     }
 
-    // The service expects dates in this format.
     public String getDateString() {
         return getText();
     }
@@ -44,7 +42,6 @@ public class DatePickerField extends JTextField {
         setText(DISPLAY_FORMAT.format(date));
     }
 
-    // Used when loading a date from a saved shift.
     public void setDateFromString(String dateStr) {
         try {
             setDate(DISPLAY_FORMAT.parse(dateStr));
@@ -52,8 +49,6 @@ public class DatePickerField extends JTextField {
             setDate(new Date());
         }
     }
-
-    // Build the calendar that appears when the field is clicked.
 
     private void buildPopup() {
         monthLabel.setFont(monthLabel.getFont().deriveFont(Font.BOLD));
@@ -100,7 +95,7 @@ public class DatePickerField extends JTextField {
         int daysInMonth = firstOfMonth.getActualMaximum(Calendar.DAY_OF_MONTH);
 
         for (int i = 1; i < startWeekday; i++) {
-            daysGrid.add(new JLabel("")); // space before the first day
+            daysGrid.add(new JLabel(""));
         }
 
         for (int day = 1; day <= daysInMonth; day++) {

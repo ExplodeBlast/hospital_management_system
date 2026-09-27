@@ -33,7 +33,6 @@ import prescription.model.Prescription;
 import prescription.service.PrescriptionService;
 import shared.model.User;
 
-/** Form for recording a consultation and any digital prescriptions. */
 public class DoctorConsultationPanel extends JPanel {
     private final User doctor;
     private final Runnable afterSave;
@@ -197,7 +196,6 @@ public class DoctorConsultationPanel extends JPanel {
         }
     }
 
-    /** The insurance ID for the selected dropdown item, or null for "None". */
     private String selectedInsuranceId() {
         int index = insurance.getSelectedIndex();
         return index <= 0 ? null : insuranceChoices.get(index - 1).getInsuranceId();

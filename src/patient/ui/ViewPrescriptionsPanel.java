@@ -16,9 +16,6 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.util.List;
 
-/**
- * Read-only view of every prescription a doctor has issued to the patient.
- */
 public class ViewPrescriptionsPanel extends JPanel {
 
     private final PatientDashboard dashboard;
@@ -61,7 +58,7 @@ public class ViewPrescriptionsPanel extends JPanel {
         refreshTable();
 
         JTable table = new JTable(tableModel);
-        table.setEnabled(false); // read-only
+        table.setEnabled(false);
         return table;
     }
 

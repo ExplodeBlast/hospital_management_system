@@ -5,10 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/**
- * Validator holds no state and touches no file, so it is checked directly
- * rather than through a service the way the functional tests are.
- */
 class ValidatorTest {
 
     @Test

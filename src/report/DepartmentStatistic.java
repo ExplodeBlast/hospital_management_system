@@ -1,8 +1,5 @@
 package report;
 
-/**
- * One row of the department statistics report.
- */
 public class DepartmentStatistic {
 
     private final String departmentName;
@@ -23,7 +20,6 @@ public class DepartmentStatistic {
         return doctorCount;
     }
 
-    /** Non-cancelled appointments with any doctor assigned to the department. */
     public int getAppointmentCount() {
         return appointmentCount;
     }

@@ -1,8 +1,5 @@
 package report;
 
-/**
- * One row of the doctor ratings report: how a doctor has been rated by patients.
- */
 public class DoctorRating {
 
     private final String doctorId;
@@ -29,7 +26,6 @@ public class DoctorRating {
         return ratingCount;
     }
 
-    /** 0.0 when the doctor has not been rated yet. */
     public double getAverageRating() {
         return averageRating;
     }

@@ -16,9 +16,6 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.util.List;
 
-/**
- * Read-only view of the patient's past consultations.
- */
 public class ViewMedicalHistoryPanel extends JPanel {
 
     private final PatientDashboard dashboard;
@@ -62,7 +59,7 @@ public class ViewMedicalHistoryPanel extends JPanel {
         refreshTable();
 
         JTable table = new JTable(tableModel);
-        table.setEnabled(false); // read-only
+        table.setEnabled(false);
         return table;
     }
 

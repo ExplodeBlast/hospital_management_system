@@ -23,9 +23,6 @@ import java.awt.event.ComponentEvent;
 import javax.swing.Box;
 import shared.ui.Forms;
 
-/**
- * Panel for rating doctors based on completed appointments.
- */
 public class RateDoctorPanel extends JPanel {
 
     private final PatientDashboard dashboard;
@@ -45,7 +42,6 @@ public class RateDoctorPanel extends JPanel {
         
         JLabel titleLabel = new JLabel("Rate a Doctor");
         
-        // Doctor selection - only show doctors the patient has seen
         doctorCombo = new JComboBox<>();
         loadDoctorsPatientHasSeen();
         ratingSpinner = new JSpinner(new SpinnerNumberModel(5, 1, 5, 1));

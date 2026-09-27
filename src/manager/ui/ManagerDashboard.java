@@ -24,7 +24,6 @@ public class ManagerDashboard extends BaseDashboard {
     private final BillingService billingService = new BillingService();
     private final ReportService reportService = new ReportService();
 
-    // Controls used on the doctor shifts page.
     private JTable shiftTable;
     private DefaultTableModel shiftTableModel;
     private JLabel shiftMessageLabel;
@@ -48,8 +47,6 @@ public class ManagerDashboard extends BaseDashboard {
 
         showPage("Home");
     }
-
-    // Small helpers shared by the different pages.
 
     private JButton createBackButton() {
         JButton backButton = new JButton("\u2190 Back");
@@ -83,13 +80,10 @@ public class ManagerDashboard extends BaseDashboard {
         }
     }
 
-    // Home page with links to the manager sections.
-
     private JPanel buildHomePage() {
         JPanel homePage = new JPanel(new BorderLayout());
         homePage.setBorder(BorderFactory.createEmptyBorder(30, 30, 30, 30));
 
-        // Keep the title and buttons together in the middle.
         JPanel centerWrapper = new JPanel(new GridBagLayout());
 
         JPanel group = new JPanel();
@@ -126,16 +120,14 @@ public class ManagerDashboard extends BaseDashboard {
         menuPanel.add(reportsButton);
 
         group.add(title);
-        group.add(Box.createVerticalStrut(20)); // space between title and buttons
+        group.add(Box.createVerticalStrut(20));
         group.add(menuPanel);
 
-        centerWrapper.add(group); // GridBagLayout centers the group.
+        centerWrapper.add(group);
         homePage.add(centerWrapper, BorderLayout.CENTER);
 
         return homePage;
     }
-
-    // Doctor shifts page.
 
     private JPanel buildDoctorShiftPage() {
         JPanel page = new JPanel(new BorderLayout(10, 10));
@@ -166,7 +158,7 @@ public class ManagerDashboard extends BaseDashboard {
         shiftTableModel = new DefaultTableModel(columns, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
-                return false; // changes are made using the form below
+                return false;
             }
         };
         shiftTable = new JTable(shiftTableModel);
@@ -194,7 +186,6 @@ public class ManagerDashboard extends BaseDashboard {
         startTimePicker = new TimePickerField();
         endTimePicker = new TimePickerField();
 
-        // First row: doctor and date.
         gbc.gridx = 0; gbc.gridy = 0;
         formPanel.add(new JLabel("Doctor:"), gbc);
         gbc.gridx = 1;
@@ -204,7 +195,6 @@ public class ManagerDashboard extends BaseDashboard {
         gbc.gridx = 3;
         formPanel.add(datePickerField, gbc);
 
-        // Second row: start and end times.
         gbc.gridx = 0; gbc.gridy = 1;
         formPanel.add(new JLabel("Start:"), gbc);
         gbc.gridx = 1;
@@ -214,7 +204,6 @@ public class ManagerDashboard extends BaseDashboard {
         gbc.gridx = 3;
         formPanel.add(endTimePicker, gbc);
 
-        // Last row: form buttons.
         JButton addButton = new JButton("Add Shift");
         updateButton = new JButton("Update Selected");
         JButton deleteButton = new JButton("Delete Selected");
@@ -236,8 +225,6 @@ public class ManagerDashboard extends BaseDashboard {
 
         return formPanel;
     }
-
-    // Keep the table and form values in sync.
 
     private void refreshShiftTable() {
         shiftTableModel.setRowCount(0);
@@ -323,8 +310,6 @@ public class ManagerDashboard extends BaseDashboard {
         shiftTable.clearSelection();
     }
 
-    // Button actions call the service to do the actual work.
-
     private void handleAddShift() {
         try {
             shiftService.createShift(
@@ -380,8 +365,6 @@ public class ManagerDashboard extends BaseDashboard {
             showError("Delete Failed", ex);
         }
     }
-
-    // Revenue page.
 
     private JPanel buildRevenuePage() {
         JPanel panel = new JPanel(new BorderLayout(15, 15));
@@ -442,8 +425,6 @@ public class ManagerDashboard extends BaseDashboard {
         return panel;
     }
 
-    // Reports page.
-
     private JPanel buildReportsPage() {
         JPanel panel = new JPanel(new BorderLayout(15, 15));
         panel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
@@ -456,7 +437,6 @@ public class ManagerDashboard extends BaseDashboard {
         top.add(message, BorderLayout.SOUTH);
         panel.add(top, BorderLayout.NORTH);
 
-        // Each report section gets its own table.
         DefaultTableModel summaryModel = createReportTableModel("Metric", "Value");
         DefaultTableModel ratingsModel = createReportTableModel("Doctor ID", "Doctor", "Ratings", "Average Rating");
         DefaultTableModel departmentModel = createReportTableModel("Department", "Doctors", "Appointments (not cancelled)");
@@ -519,7 +499,6 @@ public class ManagerDashboard extends BaseDashboard {
         return panel;
     }
 
-    // Makes a table that users cannot edit directly.
     private DefaultTableModel createReportTableModel(String... columns) {
         return new DefaultTableModel(columns, 0) {
             @Override
@@ -529,7 +508,6 @@ public class ManagerDashboard extends BaseDashboard {
         };
     }
 
-    // Add one titled table to a report page.
     private void addReportSection(JPanel reportPanel, String heading, DefaultTableModel model) {
         JTable table = new JTable(model);
         table.setPreferredScrollableViewportSize(new Dimension(600, 160));

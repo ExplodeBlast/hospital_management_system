@@ -17,20 +17,12 @@ import shared.model.User;
 import shared.repository.UserRepository;
 import shared.validation.Validator;
 
-/**
- * Service for managing patient feedback and ratings.
- */
 public class FeedbackService {
     private final FeedbackRepository feedbackRepository = new FeedbackRepository();
     private final AppointmentRepository appointmentRepository = new AppointmentRepository();
     private final UserRepository userRepository = new UserRepository();
     private final DoctorManagerRepository doctorManagerRepository = new DoctorManagerRepository();
 
-    /**
-     * Adds a feedback entry.
-     * @param feedback The feedback to save.
-     * @return true if successful.
-     */
     public boolean addFeedback(Feedback feedback) {
         User current = SessionManager.requireRole("PATIENT");
         checkFeedback(current, feedback);
@@ -47,11 +39,6 @@ public class FeedbackService {
         return saved;
     }
 
-    /**
-     * Updates a feedback entry.
-     * @param feedback The feedback to update.
-     * @return true if successful.
-     */
     public boolean updateFeedback(Feedback feedback) {
         User current = SessionManager.requireRole("PATIENT");
         checkFeedback(current, feedback);
@@ -62,12 +49,6 @@ public class FeedbackService {
         return saved;
     }
 
-    /**
-     * Deletes a feedback entry.
-     * @param patientId The patient ID.
-     * @param doctorId The doctor ID.
-     * @return true if successful.
-     */
     public boolean deleteFeedback(String patientId, String doctorId) {
         User current = SessionManager.requireRole("PATIENT", "ADMIN");
         if (current.getRole().equals("PATIENT") && !current.getUserID().equals(patientId)) {
@@ -76,11 +57,6 @@ public class FeedbackService {
         return feedbackRepository.deleteFeedback(patientId, doctorId);
     }
 
-    /**
-     * Gets all feedback left by a patient.
-     * @param patientId The patient ID.
-     * @return A list of feedback entries.
-     */
     public List<Feedback> getPatientFeedback(String patientId) {
         User current = SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
         if (current.getRole().equals("PATIENT") && !current.getUserID().equals(patientId)) {
@@ -112,22 +88,11 @@ public class FeedbackService {
         return doctors;
     }
 
-    /**
-     * Gets all feedback for a doctor.
-     * @param doctorId The doctor ID.
-     * @return A list of feedback entries.
-     */
     public List<Feedback> getDoctorFeedback(String doctorId) {
         SessionManager.requireRole("DOCTOR", "ADMIN", "MANAGER");
         return feedbackRepository.findByDoctorId(doctorId);
     }
 
-    /**
-     * Gets feedback from a specific patient about a specific doctor.
-     * @param patientId The patient ID.
-     * @param doctorId The doctor ID.
-     * @return The feedback entry, or null if not found.
-     */
     public Feedback getFeedback(String patientId, String doctorId) {
         User current = SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
         if (current.getRole().equals("PATIENT") && !current.getUserID().equals(patientId)) {
@@ -136,11 +101,6 @@ public class FeedbackService {
         return feedbackRepository.findByPatientAndDoctor(patientId, doctorId);
     }
 
-    /**
-     * Calculates the average rating for a doctor.
-     * @param doctorId The doctor ID.
-     * @return The average rating, or 0 if no feedback exists.
-     */
     public double getAverageRating(String doctorId) {
         SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
         List<Feedback> feedback = feedbackRepository.findByDoctorId(doctorId);
@@ -155,20 +115,11 @@ public class FeedbackService {
         return (double) totalRating / feedback.size();
     }
 
-    /**
-     * Gets all feedback in the system.
-     * @return A list of all feedback entries.
-     */
     public List<Feedback> getAllFeedback() {
         SessionManager.requireRole("DOCTOR", "ADMIN", "MANAGER");
         return feedbackRepository.getAllFeedback();
     }
 
-    /**
-     * Counts the number of feedback entries for a doctor.
-     * @param doctorId The doctor ID.
-     * @return The number of feedback entries.
-     */
     public int countDoctorFeedback(String doctorId) {
         SessionManager.requireRole("PATIENT", "DOCTOR", "ADMIN", "MANAGER");
         return feedbackRepository.findByDoctorId(doctorId).size();

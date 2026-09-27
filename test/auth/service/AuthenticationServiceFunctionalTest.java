@@ -25,11 +25,6 @@ import notification.service.NotificationService;
 import patient.model.Patient;
 import shared.repository.UserRepository;
 
-/**
- * Functional tests: drive the real, unmodified AuthenticationService exactly
- * like the Login/Register screens would, and check the outcome a user would
- * see. No mocks - runs against data/users.txt under test-sandbox/.
- */
 class AuthenticationServiceFunctionalTest {
 
     private static final Path USERS_FILE = Path.of(FileConstants.USERS_FILE);

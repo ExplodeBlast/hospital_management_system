@@ -22,9 +22,6 @@ import java.util.List;
 import javax.swing.Box;
 import shared.ui.Forms;
 
-/**
- * Panel for booking appointments with doctors.
- */
 public class BookAppointmentPanel extends JPanel {
 
     private final PatientDashboard dashboard;

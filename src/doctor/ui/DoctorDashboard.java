@@ -9,7 +9,6 @@ import javax.swing.JPanel;
 import shared.model.User;
 import shared.ui.BaseDashboard;
 
-/** Main navigation window for the Doctor role. */
 public class DoctorDashboard extends BaseDashboard {
     private static final String HOME = "Home";
     private static final String APPOINTMENTS = "My Appointments";

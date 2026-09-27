@@ -23,10 +23,6 @@ import java.awt.Insets;
 import java.util.Arrays;
 import java.awt.Component;
 
-/**
- * Shows and edits the user's own profile information and saves it to users.txt.
- * The user ID and role are read-only; the password is changed separately.
- */
 public class ProfilePanel extends JDialog {
     private final User user;
     private final JFrame parent;
@@ -124,7 +120,6 @@ public class ProfilePanel extends JDialog {
             return;
         }
 
-        //check if anything is being changed if not return
         if (fullName.equals(user.getFullName()) && username.equals(user.getUsername()) && phone.equals(user.getPhone()) && email.equals(user.getEmail()) && gender.equals(user.getGender())) {
             JOptionPane.showMessageDialog(this, "No changes detected.", "Info", JOptionPane.INFORMATION_MESSAGE);
             return;

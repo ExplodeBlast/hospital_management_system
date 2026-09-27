@@ -11,21 +11,10 @@ import shared.repository.UserRepository;
 import shared.service.CreateNewID;
 import shared.validation.Validator;
 
-/**
- * Handles logging in and registering users, and the password hashing behind both.
- */
 public class AuthenticationService {
 
     private final UserRepository userRepository = new UserRepository();
 
-    /**
-     * Authenticates a user based on their user ID or username and password.
-     * A password that no longer meets the password rule, such as the default
-     * admin/admin, marks the returned user as having to change it.
-     * @param userIdOrUsername The user ID or username of the user attempting to log in.
-     * @param password The password provided by the user.
-     * @return The authenticated User object if credentials are valid, null otherwise.
-     */
     public User login (String userIdOrUsername, char[] password){
         User user = findByIdOrUsername(userIdOrUsername);
 
@@ -42,11 +31,6 @@ public class AuthenticationService {
         return user;
     }
 
-    /**
-     * Registers a new user in the system.
-     * @param user The User object containing the details of the new user.
-     * @return The newly registered User object if registration is successful, null otherwise.
-     */
     public User register(User user) {
         String role = user.getRole() == null ? "" : user.getRole().toUpperCase();
         if (!role.equals("PATIENT")) {
@@ -110,13 +94,6 @@ public class AuthenticationService {
         }
     }
 
-    /**
-     * Changes a user's password after verifying the current one.
-     * @param user The user whose password is being changed.
-     * @param currentPassword The current plain-text password to verify.
-     * @param newPassword The new plain-text password to store.
-     * @return true if the password was changed, false if the current password was wrong.
-     */
     public boolean changePassword(User user, String currentPassword, String newPassword) {
         SessionManager.requireRole(User.ROLES);
         if (!Validator.isValidPassword(newPassword)) {
@@ -134,13 +111,6 @@ public class AuthenticationService {
         return updated;
     }
 
-    /**
-     * Replaces a password the user has been told to change at login, such as
-     * one an admin has reset.
-     * @param user The logged-in user.
-     * @param newPassword The new plain-text password to store.
-     * @return true if the new password was saved.
-     */
     public boolean setNewPassword(User user, String newPassword) {
         User current = SessionManager.requireRole(User.ROLES);
         if (!current.getUserID().equals(user.getUserID())) {
@@ -164,11 +134,6 @@ public class AuthenticationService {
         return updated;
     }
 
-    /**
-     * Asks every admin to reset a user's password. Nothing happens for an
-     * account that does not exist, and the caller is not told either way.
-     * @param userIdOrUsername The user ID or username of the account.
-     */
     public void requestPasswordReset(String userIdOrUsername) {
         if (Validator.isEmpty(userIdOrUsername)) {
             throw new IllegalArgumentException("Please enter your user ID or username.");
@@ -182,12 +147,6 @@ public class AuthenticationService {
         new AuditService().logActivity(user, "Password reset requested from the login screen.");
     }
 
-    /**
-     * Checks if the provided plain text password matches the hashed password.
-     * @param plainText The plain text password to check.
-     * @param hashed The hashed password to compare against.
-     * @return true if the passwords match, false otherwise.
-     */
     public boolean matches (String plainText, String hashed){
         String hashedPlainText = EncryptionService.hash(plainText);
         return hashedPlainText.equals(hashed);

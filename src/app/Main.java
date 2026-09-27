@@ -9,23 +9,14 @@ import common.utils.SelfCheckReport;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
-/**
- * Starts the application.
- */
 public class Main {
 
     private Main() {
         throw new AssertionError("no instances");
     }
 
-    /**
-     * Checks the data files, then opens the login window.
-     * @param args Not used.
-     */
     public static void main(String[] args) {
         
-        // initalize check files exist
-
         if (!DataFiles.ensureExist()) {
             JOptionPane.showMessageDialog(null, "Failed to initialize data files.", "Error", JOptionPane.ERROR_MESSAGE);
         }

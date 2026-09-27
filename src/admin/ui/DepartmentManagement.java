@@ -79,8 +79,6 @@ public class DepartmentManagement extends JPanel {
 
     private void editDepartment(String departmentId) {
         Department departmentToEdit = departmentService.getDepartment(departmentId);
-        // The table is only reloaded on refresh, so the selected row may name a
-        // department that has since been removed from the file.
         if (departmentToEdit == null) {
             UiHelpers.error(this, "Not Found", "That department no longer exists.");
             crudTablePanel.refresh();

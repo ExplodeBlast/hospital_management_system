@@ -18,10 +18,6 @@ import common.constants.FileConstants;
 import doctor.model.Doctor;
 import shared.model.User;
 
-/**
- * Functional tests: drive the real UserRepository against the real users.txt.
- * No mocks - runs against data/users.txt under test-sandbox/.
- */
 class UserRepositoryFunctionalTest {
 
     private static final Path USERS_FILE = Path.of(FileConstants.USERS_FILE);

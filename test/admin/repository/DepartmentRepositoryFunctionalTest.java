@@ -17,11 +17,6 @@ import org.junit.jupiter.api.Test;
 import admin.model.Department;
 import common.constants.FileConstants;
 
-/**
- * Functional tests: drive the real DepartmentRepository against the real
- * departments.txt. No mocks - runs against data/departments.txt under
- * test-sandbox/.
- */
 class DepartmentRepositoryFunctionalTest {
 
     private static final Path DEPARTMENTS_FILE = Path.of(FileConstants.DEPARTMENTS_FILE);

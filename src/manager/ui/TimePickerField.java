@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.*;
 
-// Lets the user choose a time in 30-minute steps.
 public class TimePickerField extends JComboBox<String> {
 
     public TimePickerField() {
@@ -12,12 +11,10 @@ public class TimePickerField extends JComboBox<String> {
         setEditable(false);
     }
 
-    // Times are stored as HH:mm strings.
     public String getTimeString() {
         return (String) getSelectedItem();
     }
 
-    // Used when putting an existing shift into the form.
     public void setTimeString(String time) {
         setSelectedItem(time);
         if (!time.equals(getSelectedItem())) {

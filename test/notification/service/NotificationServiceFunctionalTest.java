@@ -20,12 +20,6 @@ import common.constants.FileConstants;
 import common.session.SessionManager;
 import shared.model.User;
 
-/**
- * Functional tests: drive the real NotificationService the way the
- * NotificationFrame UI would (send, then open the inbox, then mark as read),
- * and check the outcome a user would see. No mocks - runs against
- * data/notifications.txt under test-sandbox/.
- */
 class NotificationServiceFunctionalTest {
 
     private static final Path NOTIFICATIONS_FILE = Path.of(FileConstants.NOTIFICATIONS_FILE);

@@ -6,17 +6,10 @@ import common.utils.FileManager;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Repository responsible for reading and writing Billing records
- * to the billing.txt text file.
- */
 public class BillingRepository {
 
     private static final String FILE_PATH = "data/billing.txt";
 
-    /**
-     * Returns all billing records stored in billing.txt.
-     */
     public List<Billing> getAll() {
         List<Billing> billings = new ArrayList<>();
 
@@ -37,9 +30,6 @@ public class BillingRepository {
         return billings;
     }
 
-    /**
-     * Finds a billing record by its bill ID.
-     */
     public Billing findById(String billId) {
         if (billId == null) {
             return null;
@@ -54,9 +44,6 @@ public class BillingRepository {
         return null;
     }
 
-    /**
-     * Adds a new billing record.
-     */
     public void add(Billing billing) {
         if (billing == null) {
             throw new IllegalArgumentException("Billing cannot be null.");
@@ -74,11 +61,6 @@ public class BillingRepository {
         }
     }
 
-    /**
-     * Updates an existing billing record.
-     * FileManager.editLine matches on the exact OLD line, so we look the
-     * record up first to get its exact stored line before replacing it.
-     */
     public void update(Billing updatedBilling) {
         if (updatedBilling == null) {
             throw new IllegalArgumentException("Billing cannot be null.");
@@ -97,11 +79,6 @@ public class BillingRepository {
         }
     }
 
-    /**
-     * Deletes a billing record by ID.
-     * FileManager.deleteLine matches on exact line text, so we look the
-     * record up first to get its exact stored line.
-     */
     public void delete(String billId) {
         Billing existing = findById(billId);
         if (existing == null) {

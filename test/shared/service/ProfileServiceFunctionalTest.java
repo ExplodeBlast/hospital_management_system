@@ -20,11 +20,6 @@ import patient.model.Patient;
 import shared.model.User;
 import shared.repository.UserRepository;
 
-/**
- * Functional tests: drive the real ProfileService the way ProfilePanel would
- * (register, edit the details, then re-read the user), and check the outcome a
- * user would see. No mocks - runs against data/users.txt under test-sandbox/.
- */
 class ProfileServiceFunctionalTest {
 
     private static final Path USERS_FILE = Path.of(FileConstants.USERS_FILE);
@@ -35,7 +30,6 @@ class ProfileServiceFunctionalTest {
         SessionManager.logout();
     }
 
-    /** Registers a patient the way RegisterFrame would, logs them in, and returns the saved user. */
     private User registerPatient(String username, String email) {
         SessionManager.logout();
         User registered = new AuthenticationService().register(new Patient(null, username, "Password123",

@@ -19,13 +19,6 @@ import shared.model.User;
 import shared.ui.CrudTablePanel;
 import shared.ui.UiHelpers;
 
-/**
- * Assigns doctors to departments. A doctor's assignment lives on the
- * department's own doctorIds list (in departments.txt) rather than as a
- * field on Doctor — Doctor has no column layout of its own, it uses User's
- * 8-column format directly, and a doctor-only extra column there would break
- * every existing user row's parsing.
- */
 public class DoctorDepartmentManagement extends JPanel {
     private final DepartmentService departmentService = new DepartmentService();
     private final UserService userService = new UserService();
@@ -144,8 +137,6 @@ public class DoctorDepartmentManagement extends JPanel {
 
     private void editAssignment(String doctorId) {
         Department currentDepartment = departmentService.getDepartmentOfDoctor(doctorId);
-        // The table is only reloaded on refresh, so the selected row may name a
-        // doctor whose assignment has since been removed from the file.
         if (currentDepartment == null) {
             UiHelpers.error(this, "Not Found", "That doctor is no longer assigned to a department.");
             crudTablePanel.refresh();
@@ -155,7 +146,7 @@ public class DoctorDepartmentManagement extends JPanel {
 
         doctorComboBox.removeAllItems();
         doctorComboBox.addItem(doctorId + (doctor != null ? " - " + doctor.getFullName() : ""));
-        doctorComboBox.setEnabled(false); // doctor cannot be changed, only which department they're in
+        doctorComboBox.setEnabled(false);
 
         loadDepartmentChoices();
         for (int i = 0; i < departmentChoices.size(); i++) {
@@ -165,8 +156,8 @@ public class DoctorDepartmentManagement extends JPanel {
             }
         }
         final JPanel formPanel = formPanel();
-        formPanel.remove(doctorLabel); // doctor cannot be changed, only which department they're in
-        formPanel.remove(doctorComboBox); // doctor cannot be changed, only which department they're in
+        formPanel.remove(doctorLabel);
+        formPanel.remove(doctorComboBox);
 
         while (true) {
             int result = JOptionPane.showConfirmDialog(this, formPanel, "Edit Department Assignment", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);

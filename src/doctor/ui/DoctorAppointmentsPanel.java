@@ -17,7 +17,6 @@ import appointment.model.Appointment;
 import doctor.service.DoctorAppointmentService;
 import shared.model.User;
 
-/** Read-only view of appointments assigned to the logged-in Doctor. */
 public class DoctorAppointmentsPanel extends JPanel {
     private final User doctor;
     private final Consumer<Appointment> startConsultation;

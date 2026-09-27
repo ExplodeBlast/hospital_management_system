@@ -8,9 +8,6 @@ import common.utils.FileManager;
 import shared.validation.ColumnType;
 import shared.validation.ColumnValidator;
 
-/**
- * Generates the next ID for a data file.
- */
 public class CreateNewID {
 
     private CreateNewID() {
@@ -33,14 +30,6 @@ public class CreateNewID {
         return COLUMNS;
     }
 
-    /**
-     * Builds the next unused ID by finding the highest one already in the file
-     * or handed out before, and adding one. Blank, malformed and unparseable
-     * rows are skipped rather than treated as errors.
-     * @param filePath The file to scan.
-     * @param prefix The letter the IDs start with, such as "U".
-     * @return The next ID, such as "U004".
-     */
     public static String newID(String filePath, String prefix) {
         synchronized (FileManager.getFileLock(COUNTERS_FILE)) {
             String counterLine = null;

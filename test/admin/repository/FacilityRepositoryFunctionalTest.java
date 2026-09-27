@@ -17,11 +17,6 @@ import admin.model.Facility;
 import admin.model.FacilityType;
 import common.constants.FileConstants;
 
-/**
- * Functional tests: drive the real FacilityRepository against the real
- * facilities.txt under test-sandbox/. Consultation rooms, labs and X-ray
- * rooms all live in that one file, told apart by their type column.
- */
 class FacilityRepositoryFunctionalTest {
 
     private static final Path FACILITIES_FILE = Path.of(FileConstants.FACILITIES_FILE);

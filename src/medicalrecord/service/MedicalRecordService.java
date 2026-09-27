@@ -18,7 +18,6 @@ import shared.repository.UserRepository;
 import shared.service.CreateNewID;
 import shared.validation.Validator;
 
-/** Validates and manages clinical records created by doctors. */
 public class MedicalRecordService {
     private static final Pattern VITALS = Pattern.compile(
             "BP (\\d+)/(\\d+), Temp (\\d+(?:\\.\\d+)?)C, HR (\\d+)");

@@ -15,7 +15,6 @@ import shared.model.User;
 import shared.service.CreateNewID;
 import shared.validation.Validator;
 
-/** Validates prescriptions and prevents access to another doctor's records. */
 public class PrescriptionService {
     private final PrescriptionRepository repository = new PrescriptionRepository();
     private final MedicalRecordService medicalRecordService = new MedicalRecordService();
@@ -52,7 +51,6 @@ public class PrescriptionService {
         return repository.findByRecordId(recordId);
     }
 
-    /** A patient may only read prescriptions attached to their own medical records. */
     public List<Prescription> getPrescriptionsForPatient(String patientId, MedicalRecord record) {
         User user = SessionManager.requireRole("PATIENT", "MANAGER");
         patientId = required(patientId, "Patient ID");

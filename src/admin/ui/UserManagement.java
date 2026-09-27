@@ -69,8 +69,6 @@ public class UserManagement extends JPanel {
 
     private void editUser(String userId) {
         final User userToEdit = userService.getUser(userId);
-        // The table is only reloaded on refresh, so the selected row may name a
-        // user who has since been removed from the file.
         if (userToEdit == null) {
             UiHelpers.error(this, "Not Found", "That user no longer exists.");
             crudTablePanel.refresh();
@@ -83,7 +81,7 @@ public class UserManagement extends JPanel {
         PhoneField.setText(userToEdit.getPhone());
         EmailField.setText(userToEdit.getEmail());
         RoleComboBox.setSelectedItem(userToEdit.getRole());
-        RoleComboBox.setEnabled(false); // Disable role change for now, only allow editing other fields
+        RoleComboBox.setEnabled(false);
 
         while (true) {
             int result = JOptionPane.showConfirmDialog(this, formPanel, "Edit User", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
@@ -175,7 +173,6 @@ public class UserManagement extends JPanel {
     }
 
     public void addUserPanel() {
-        // Reset the shared form fields in case editUser() left stale data/state behind
         UsernameField.setText("");
         PasswordField.setText("");
         FullNameField.setText("");

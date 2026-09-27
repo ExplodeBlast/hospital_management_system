@@ -19,7 +19,6 @@ import prescription.model.Prescription;
 import prescription.service.PrescriptionService;
 import shared.model.User;
 
-/** Shows the logged-in Doctor's consultation and prescription history. */
 public class DoctorHistoryPanel extends JPanel {
     private final User doctor;
     private final MedicalRecordService recordService = new MedicalRecordService();

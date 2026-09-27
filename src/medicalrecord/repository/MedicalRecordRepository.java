@@ -7,7 +7,6 @@ import common.constants.FileConstants;
 import common.utils.FileManager;
 import medicalrecord.model.MedicalRecord;
 
-/** Persists consultation records in medical_records.txt. */
 public class MedicalRecordRepository {
     public boolean save(MedicalRecord record) {
         return FileManager.addLine(FileConstants.MEDICAL_RECORDS_FILE, record.toLine());

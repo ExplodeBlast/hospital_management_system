@@ -7,9 +7,6 @@ import javax.swing.*;
 import java.awt.*;
 import java.util.List;
 
-/**
- * The dialog showing one user's notifications.
- */
 public class NotificationFrame extends JDialog {
 
     private final NotificationService notificationService = new NotificationService();
@@ -19,11 +16,6 @@ public class NotificationFrame extends JDialog {
     private final JList<String> notificationList = new JList<>(listModel);
     private List<Notification> notifications;
 
-    /**
-     * Builds the notification dialog and loads that user's messages.
-     * @param parent The window it opens on top of.
-     * @param userId The user whose notifications to show.
-     */
     public NotificationFrame(JFrame parent, String userId) {
         super(parent, "Notifications", true);
         this.userId = userId;

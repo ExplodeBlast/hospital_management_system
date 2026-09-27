@@ -11,7 +11,6 @@ import doctor.repository.DoctorAppointmentRepository;
 import notification.service.NotificationService;
 import shared.model.User;
 
-/** Applies Doctor-specific rules to appointment access and consultation completion. */
 public class DoctorAppointmentService {
     private final DoctorAppointmentRepository repository = new DoctorAppointmentRepository();
     private final ConsultationRateRepository rateRepository = new ConsultationRateRepository();

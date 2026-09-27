@@ -13,12 +13,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.table.DefaultTableModel;
 
-/**
- * Reusable list screen: a toolbar (Add/Edit/Delete) above a read-only table.
- * The caller supplies the columns, how to load rows, and what to do on
- * Add/Edit/Delete. The table's first column must be the row's unique ID,
- * since Edit/Delete read it from there to identify the selected row(s).
- */
 public class CrudTablePanel extends JPanel {
     private final DefaultTableModel model;
     private final JTable table;
@@ -53,7 +47,6 @@ public class CrudTablePanel extends JPanel {
         add(toolbar, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
 
-        // Enable Edit/Delete only while a row is selected
         table.getSelectionModel().addListSelectionListener(e -> {
             int count = table.getSelectedRows().length;
             deleteButton.setEnabled(count > 0);
@@ -63,11 +56,6 @@ public class CrudTablePanel extends JPanel {
         refresh();
     }
 
-    /**
-     * Adds a toolbar button that, like Edit, acts on the one selected row.
-     * @param label The button's text.
-     * @param onClick Called with the selected row's ID.
-     */
     public void addRowButton(String label, Consumer<String> onClick) {
         JButton button = new JButton(label);
         button.setEnabled(false);
@@ -102,7 +90,6 @@ public class CrudTablePanel extends JPanel {
         onDelete.accept(ids);
     }
 
-    /** Clears and re-fills the table from the row loader. Call after add/update/delete. */
     public void refresh() {
         model.setRowCount(0);
         for (Object[] row : rowLoader.get()) {

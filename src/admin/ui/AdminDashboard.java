@@ -34,7 +34,6 @@ public class AdminDashboard extends BaseDashboard {
         showPage("Dashboard");
     }
 
-    // page to display all button after login and allow admin to navigate to different sections
     private JPanel buildHomePage() {
         JPanel homePage = new JPanel(new GridBagLayout());
 
@@ -52,7 +51,6 @@ public class AdminDashboard extends BaseDashboard {
         return homePage;
     }
 
-    // page to display all button after login and allow admin to navigate to different sections
     private List<JButton> buildNavigationButton() {
         List<JButton> buttons = new ArrayList<>();
 

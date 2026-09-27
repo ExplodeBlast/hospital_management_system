@@ -8,9 +8,6 @@ import javax.swing.*;
 
 import java.awt.*;
 
-/**
- * The dialog for registering a new patient account.
- */
 public class RegisterFrame extends JDialog {
 
     private final JTextField usernameField = new JTextField(15);
@@ -21,10 +18,6 @@ public class RegisterFrame extends JDialog {
     private final JTextField emailField = new JTextField(15);
     private final AuthenticationService authService = new AuthenticationService();
 
-    /**
-     * Builds the registration dialog.
-     * @param parent The window it opens on top of.
-     */
     public RegisterFrame(JFrame parent) {
         super(parent, "Register", true);
         setSize(350, 380);

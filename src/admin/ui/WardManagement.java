@@ -83,8 +83,6 @@ public class WardManagement extends JPanel {
 
     private void editWard(String wardId) {
         Ward wardToEdit = wardService.getWard(wardId);
-        // The table is only reloaded on refresh, so the selected row may name a
-        // ward that has since been removed from the file.
         if (wardToEdit == null) {
             UiHelpers.error(this, "Not Found", "That ward no longer exists.");
             crudTablePanel.refresh();

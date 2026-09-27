@@ -6,12 +6,10 @@ import java.util.ArrayList;
 import java.util.List;
 import manager.model.DoctorShift;
 
-// Handles saving and loading doctor shifts from the data file.
 public class DoctorShiftRepository {
 
     private final String filePath = FileConstants.DOCTOR_SHIFTS_FILE;
 
-    // Bad lines are ignored when the file is read.
     public List<DoctorShift> findAll() {
         List<DoctorShift> shifts = new ArrayList<>();
         for (String line : FileManager.readLines(filePath)) {
@@ -42,7 +40,6 @@ public class DoctorShiftRepository {
         return result;
     }
 
-    // Add a new shift to the end of the file.
     public boolean create(DoctorShift shift) {
         return FileManager.addLine(filePath, shift.toLine());
     }
@@ -58,7 +55,6 @@ public class DoctorShiftRepository {
         return false;
     }
 
-    // Look up the stored line first, then remove it from the file.
     public boolean delete(String shiftID) {
         for (String line : FileManager.readLines(filePath)) {
             DoctorShift existing = DoctorShift.fromLine(line);

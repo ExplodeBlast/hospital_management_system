@@ -8,7 +8,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 
-/** Landing page with shortcuts to the Doctor's clinical work. */
 public class DoctorHomePanel extends JPanel {
     public DoctorHomePanel(Runnable showAppointments, Runnable showConsultation, Runnable showHistory) {
         // GridBagLayout with no constraints centres the menu instead of stretching it

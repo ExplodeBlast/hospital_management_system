@@ -8,11 +8,6 @@ import doctor.model.Doctor;
 import medicalrecord.model.MedicalManager;
 import patient.model.Patient;
 
-/**
- * A person with a login, as stored in users.txt.
- * Abstract because every real user is a Doctor, Patient, AdminStaff or
- * MedicalManager; the role column decides which one {@link #fromLine} builds.
- */
 public abstract class User {
     private String userID;
     private String username;
@@ -27,17 +22,6 @@ public abstract class User {
     public static final String[] ROLES = {"DOCTOR", "PATIENT", "ADMIN", "MANAGER"};
     public static final String[] GENDERS = {"M", "F"};
 
-    /**
-     * Creates a user. Called by the subclass constructors.
-     * @param userID The user's unique ID.
-     * @param username The name they log in with.
-     * @param password The encrypted password.
-     * @param fullName The user's full name.
-     * @param gender M or F.
-     * @param phone The contact number.
-     * @param email The email address.
-     * @param role One of DOCTOR, PATIENT, ADMIN or MANAGER.
-     */
     public User (String userID, String username, String password, String fullName, String gender, String phone, String email, String role){
         this.userID = userID;
         this.username = username;
@@ -48,9 +32,7 @@ public abstract class User {
         this.email = email;
         this.role = role;
     }
-    // Getters and setters for the User class fields
 
-    // user id is unique cannot be changed, so no setter for it
     public String getUserID() {
         return userID;
     }
@@ -131,15 +113,6 @@ public abstract class User {
         return COLUMNS;
     }
 
-    /**
-     * Factory method to create a User object from a line of text.
-     * The line is expected to be in the format:
-     * userID|username|password|fullName|gender|phone|email|role|mustChangePassword
-     *
-     * @param line the line of text representing a user
-     * @return a User subclass matching the role field, or null if the line does
-     *         not have exactly 9 fields or the role is unrecognized
-     */
     public static User fromLine (String line) {
         String[] f = FileManager.splitLine(line, COLUMNS.length);
         if (f == null) return null;
@@ -167,20 +140,10 @@ public abstract class User {
         }
     }
 
-    /**
-     * Converts the User object into a line of text suitable for saving to a file.
-     * The format is:
-     * userID|username|password|fullName|gender|phone|email|role|mustChangePassword
-     * @return the line of text representing the user
-     */
     public String toLine () {
         return FileManager.joinLine(userID, username, password, fullName, gender, phone, email, role,
                 String.valueOf(mustChangePassword));
     }
 
-    /**
-     * Returns the title shown on this user's dashboard.
-     * @return The dashboard title for the user's role.
-     */
     public abstract String getDashboardTitle();
 }

@@ -1,11 +1,5 @@
 package report;
 
-/**
- * Represents a read-only summary of hospital metrics and revenue.
- *
- * This class is a simple report model. It does not modify
- * any hospital data.
- */
 public class HospitalReport {
 
     private final int totalPatients;
@@ -60,7 +54,6 @@ public class HospitalReport {
         return totalDoctorShifts;
     }
 
-    /** Average of every rating patients have given, or 0.0 if there are none. */
     public double getAverageDoctorRating() {
         return averageDoctorRating;
     }

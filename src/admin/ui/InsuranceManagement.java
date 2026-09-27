@@ -123,8 +123,6 @@ public class InsuranceManagement extends JPanel {
 
     private void editInsurance(String insuranceId) {
         Insurance insuranceToEdit = insuranceService.getPlan(insuranceId);
-        // The table is only reloaded on refresh, so the selected row may name a
-        // plan that has since been removed from the file.
         if (insuranceToEdit == null) {
             UiHelpers.error(this, "Not Found", "That insurance plan no longer exists.");
             crudTablePanel.refresh();

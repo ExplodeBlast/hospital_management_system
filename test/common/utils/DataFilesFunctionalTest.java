@@ -27,11 +27,6 @@ import prescription.repository.PrescriptionRepository;
 import shared.model.User;
 import shared.repository.UserRepository;
 
-/**
- * Functional tests: drive the real DataFiles.ensureAdminUserExists the way
- * Main does on startup, and check the outcome against the real users.txt.
- * No mocks - runs against data/users.txt under test-sandbox/.
- */
 class DataFilesFunctionalTest {
 
     private static final Path USERS_FILE = Path.of(FileConstants.USERS_FILE);
@@ -292,7 +287,6 @@ class DataFilesFunctionalTest {
         assertEquals("expected 4 columns, found 2", issues.get(0).getmessage());
     }
 
-    /** The issues reported against one file, ignoring whatever is in the other 12. */
     private static List<SelfCheckIssue> issuesIn(SelfCheckReport report, String filePath) {
         List<SelfCheckIssue> matching = new ArrayList<>();
         for (SelfCheckIssue issue : report.getIssues()) {

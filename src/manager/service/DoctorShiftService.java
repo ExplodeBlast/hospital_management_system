@@ -18,7 +18,6 @@ import shared.repository.UserRepository;
 import shared.service.CreateNewID;
 import shared.validation.Validator;
 
-// The rules for creating, editing, and deleting doctor shifts are kept here.
 public class DoctorShiftService {
 
     private final DoctorShiftRepository repository;
@@ -161,8 +160,6 @@ public class DoctorShiftService {
         return shift.getDay() + " from " + shift.getStartTime() + " to " + shift.getEndTime() + " (" + shift.getShiftId() + ")";
     }
 
-    // Checks the values before a shift is saved.
-
     private void validateShiftInput(String doctorID, String day, String startTime, String endTime) {
         if (doctorID == null || doctorID.trim().isEmpty()) {
             throw new IllegalArgumentException("Doctor is required.");
@@ -177,7 +174,7 @@ public class DoctorShiftService {
         }
         LocalDate date;
         try {
-            date = LocalDate.parse(day); // the date picker uses yyyy-MM-dd
+            date = LocalDate.parse(day);
         } catch (DateTimeParseException e) {
             throw new IllegalArgumentException("Date must be in yyyy-MM-dd format.");
         }

@@ -1,17 +1,10 @@
 package common.constants;
 
-/**
- * The paths of the data files.
- * Column layouts are not here — each model owns its own, as a COLUMNS array
- * next to the fromLine and toLine that use it.
- */
 public class FileConstants {
 
     private FileConstants() {
         throw new AssertionError("no instances");
     }
-
-    // ========== File Paths ==========
 
     public static final String USERS_FILE = "data/users.txt";
     public static final String APPOINTMENTS_FILE = "data/appointments.txt";

@@ -17,11 +17,6 @@ import admin.service.FacilityService;
 import shared.ui.CrudTablePanel;
 import shared.ui.UiHelpers;
 
-/**
- * Add / edit / delete screen for one kind of facility. The Admin dashboard
- * creates it three times - once each for consultation rooms, labs and
- * X-ray rooms - so the type decides which rows it shows and what it saves.
- */
 public class FacilityManagement extends JPanel {
     private final FacilityService facilityService = new FacilityService();
     private final FacilityType type;
@@ -88,8 +83,6 @@ public class FacilityManagement extends JPanel {
 
     private void editFacility(String facilityId) {
         Facility facilityToEdit = facilityService.getFacility(facilityId);
-        // The table is only reloaded on refresh, so the selected row may name a
-        // facility that has since been removed from the file.
         if (facilityToEdit == null) {
             UiHelpers.error(this, "Not Found", "That " + type.getLabel().toLowerCase() + " no longer exists.");
             crudTablePanel.refresh();

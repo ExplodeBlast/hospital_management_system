@@ -14,9 +14,6 @@ import shared.model.User;
 
 import java.awt.BorderLayout;
 
-/**
- * Panel for viewing available doctors and their ratings.
- */
 public class ViewDoctorsPanel extends JPanel {
 
     private final PatientDashboard dashboard;

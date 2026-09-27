@@ -24,10 +24,6 @@ import shared.service.CreateNewID;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Service responsible for billing-related operations
- * and revenue calculations.
- */
 public class BillingService {
 
     private final BillingRepository repository;
@@ -53,20 +49,6 @@ public class BillingService {
         this.repository = repository;
     }
 
-    /**
-     * Bills a patient for one appointment: the consultation fee plus the
-     * medicines prescribed at that visit.
-     * The fee is the doctor's configured consultation rate. Insurance pays up
-     * to its coverage amount of the fee, and the whole price of every
-     * medicine the plan covers; the patient pays the rest.
-     * @param appointmentId The appointment being billed.
-     * @param recordId The medical record written at that appointment.
-     * @param insuranceId The patient's insurance plan, or null/blank if none.
-     * @return The saved bill.
-     * @throws IllegalStateException if Admin has not set a rate for this doctor.
-     * @throws IllegalArgumentException if the appointment was already billed,
-     *         the record is not from it, or the insurance ID is not a known plan.
-     */
     public Billing createBill(String appointmentId, String recordId, String insuranceId) {
         User doctor = SessionManager.requireRole("DOCTOR");
         Appointment appointment = appointmentId == null ? null : appointmentRepository.findById(appointmentId);
@@ -129,10 +111,6 @@ public class BillingService {
         return bill;
     }
 
-    /**
-     * Removes a bill. Used to undo a bill when the rest of the consultation
-     * could not be saved.
-     */
     public void deleteBill(String billId) {
         User doctor = SessionManager.requireRole("DOCTOR");
         Billing bill = repository.findById(billId);
@@ -145,16 +123,10 @@ public class BillingService {
         repository.delete(billId);
     }
 
-    /**
-     * The insurance plans a patient can be billed under.
-     */
     public List<Insurance> getInsuranceOptions() {
         return insuranceRepository.findAll();
     }
 
-    /**
-     * Returns all billing records.
-     */
     public List<Billing> getAllBillings() {
         SessionManager.requireRole("MANAGER", "ADMIN");
         return repository.getAll();
@@ -174,17 +146,11 @@ public class BillingService {
         return bills;
     }
 
-    /**
-     * Finds a billing record by ID.
-     */
     public Billing getBillingById(String billId) {
         SessionManager.requireRole("MANAGER", "ADMIN");
         return repository.findById(billId);
     }
 
-    /**
-     * Calculates total consultation fees.
-     */
     public double getTotalConsultationFees() {
         SessionManager.requireRole("MANAGER", "ADMIN");
         double total = 0.0;
@@ -196,9 +162,6 @@ public class BillingService {
         return total;
     }
 
-    /**
-     * Calculates total insurance deductions.
-     */
     public double getTotalInsuranceDeduction() {
         SessionManager.requireRole("MANAGER", "ADMIN");
         double total = 0.0;
@@ -210,10 +173,6 @@ public class BillingService {
         return total;
     }
 
-    /**
-     * Calculates total final amount
-     * actually paid by patients.
-     */
     public double getTotalPatientPaid() {
         SessionManager.requireRole("MANAGER", "ADMIN");
         double total = 0.0;
@@ -225,9 +184,6 @@ public class BillingService {
         return total;
     }
 
-    /**
-     * Calculates the total price of the medicines billed.
-     */
     public double getTotalMedicineCost() {
         SessionManager.requireRole("MANAGER", "ADMIN");
         double total = 0.0;
@@ -243,9 +199,6 @@ public class BillingService {
         return getTotalConsultationFees() + getTotalMedicineCost();
     }
 
-    /**
-     * Returns the total number of bills.
-     */
     public int getTotalBillCount() {
         SessionManager.requireRole("MANAGER", "ADMIN");
         return repository.getAll().size();

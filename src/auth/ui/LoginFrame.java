@@ -10,18 +10,12 @@ import audit.service.AuditService;
 
 import java.awt.*;
 
-/**
- * The login window, and the first thing the user sees.
- */
 public class LoginFrame extends JFrame {
 
     private final JTextField userIdField = new JTextField(15);
     private final JPasswordField passwordField = new JPasswordField(15);
     private final AuthenticationService authService = new AuthenticationService();
 
-    /**
-     * Builds the login window.
-     */
     public LoginFrame() {
         super("Hospital Management System - Login");
         setDefaultCloseOperation(EXIT_ON_CLOSE);

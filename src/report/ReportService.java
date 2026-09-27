@@ -20,11 +20,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Service responsible for generating hospital reports.
- *
- * Reports are read-only and do not modify any stored data.
- */
 public class ReportService {
 
     private final BillingRepository billingRepository = new BillingRepository();
@@ -34,9 +29,6 @@ public class ReportService {
     private final FeedbackRepository feedbackRepository = new FeedbackRepository();
     private final DepartmentRepository departmentRepository = new DepartmentRepository();
 
-    /**
-     * Generates the current hospital report.
-     */
     public HospitalReport generateReport() {
         SessionManager.requireRole("MANAGER");
 
@@ -92,10 +84,6 @@ public class ReportService {
         );
     }
 
-    /**
-     * How each doctor has been rated, in the order doctors appear in users.txt.
-     * Doctors nobody has rated yet are included with a count of 0.
-     */
     public List<DoctorRating> getDoctorRatings() {
         SessionManager.requireRole("MANAGER");
         List<DoctorRating> ratings = new ArrayList<>();
@@ -113,10 +101,6 @@ public class ReportService {
         return ratings;
     }
 
-    /**
-     * Doctors and appointments per department. An appointment belongs to a
-     * department when its doctor is assigned to that department.
-     */
     public List<DepartmentStatistic> getDepartmentStatistics() {
         SessionManager.requireRole("MANAGER");
         List<DepartmentStatistic> statistics = new ArrayList<>();
@@ -177,7 +161,6 @@ public class ReportService {
         return active;
     }
 
-    /** Average rating of the given feedback, or 0.0 if there is none. */
     private double averageOf(List<Feedback> feedback) {
         if (feedback.isEmpty()) {
             return 0.0;

@@ -15,10 +15,6 @@ import org.junit.jupiter.api.Test;
 import admin.model.Ward;
 import common.constants.FileConstants;
 
-/**
- * Functional tests: drive the real WardsRepository against the real
- * wards.txt. No mocks - runs against data/wards.txt under test-sandbox/.
- */
 class WardsRepositoryFunctionalTest {
 
     private static final Path WARDS_FILE = Path.of(FileConstants.WARDS_FILE);

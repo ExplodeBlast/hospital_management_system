@@ -4,12 +4,8 @@ import shared.validation.ColumnType;
 import shared.validation.ColumnValidator;
 import common.utils.FileManager;
 
-/**
- * A message sent to one user, as stored in notifications.txt.
- */
 public class Notification {
 
-    //notificationId TEXT · recipientUserId TEXT · type TEXT · message TEXT · timestamp TIMESTAMP · read BOOLEAN
     private String notificationId;
     private String recipientUserId;
     private String type;
@@ -17,15 +13,6 @@ public class Notification {
     private String timestamp;
     private boolean read;
 
-    /**
-     * Creates a notification.
-     * @param notificationId The notification's unique ID.
-     * @param recipientUserId The user being notified.
-     * @param type The kind of notification, such as APPOINTMENT.
-     * @param message The text shown to the user.
-     * @param timestamp When it was sent.
-     * @param read Whether the user has opened it.
-     */
     public Notification(String notificationId, String recipientUserId, String type, String message, String timestamp, boolean read) {
         this.notificationId = notificationId;
         this.recipientUserId = recipientUserId;
@@ -59,14 +46,6 @@ public class Notification {
         return COLUMNS;
     }
 
-    /**
-     * Creates a Notification from a line of text.
-     * The expected format is:
-     * notificationId|recipientUserId|type|message|timestamp|read
-     * Anything other than "true" in the read column is treated as unread.
-     * @param line The line of text representing a notification.
-     * @return A Notification, or null if the line does not have exactly 6 fields.
-     */
     public static Notification fromLine(String line) {
         String[] f = FileManager.splitLine(line, COLUMNS.length);
         if (f == null) return null;
@@ -74,12 +53,6 @@ public class Notification {
         return new Notification(f[0], f[1], f[2], f[3], f[4], Boolean.parseBoolean(f[5]));
     }
 
-    /**
-     * Converts the Notification object into a line of text suitable for saving to a file.
-     * The format is:
-     * notificationId|recipientUserId|type|message|timestamp|read
-     * @return the line of text representing the notification
-     */
     public String toLine() {
         return FileManager.joinLine(notificationId, recipientUserId, type, message, timestamp, String.valueOf(read));
     }
